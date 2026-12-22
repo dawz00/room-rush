@@ -27,6 +27,7 @@ import {
   Timer,
   useToast,
 } from '@/components/ui';
+import { WebCameraView } from '@/components/WebCameraView';
 import { GAME_CONFIG } from '@/config/app';
 import { localizeItemName } from '@/i18n';
 import { trackEvent } from '@/lib/analytics';
@@ -387,19 +388,32 @@ export default function MatchScreen() {
     const itemName = localizeItemName(currentRound.item, language);
     if (Platform.OS === 'web') {
       return (
-        <Screen edges={['top', 'bottom', 'left', 'right']} contentStyle={styles.centered}>
-          {testBanner}
-          <Card style={styles.permCard}>
-            <Text style={styles.bigEmoji}>📷</Text>
-            <Text allowFontScaling style={styles.permTitle}>
-              {itemName}
-            </Text>
-            <Text allowFontScaling style={styles.permBody}>
-              {t('match.webCameraFallback')}
-            </Text>
-            <Button title={t('common.back')} variant="secondary" onPress={() => setCapturePhase('idle')} />
-          </Card>
-        </Screen>
+        <WebCameraView
+          maxWidth={GAME_CONFIG.imageMaxWidth}
+          quality={GAME_CONFIG.imageQuality}
+          itemIcon={currentRound.item.icon}
+          itemLabel={itemName}
+          hintText={t('match.cameraHint')}
+          timeText={`${formatSeconds(huntRemaining)}s`}
+          cancelLabel={t('common.back')}
+          errorTitle={t('match.cameraPermissionTitle')}
+          errorBody={t('match.cameraPermissionBody')}
+          onCancel={() => setCapturePhase('idle')}
+          onCapture={({ uri, base64 }) => {
+            const shownAt = itemShownRef.current?.roundId === currentRound.id
+              ? itemShownRef.current.monoMs
+              : getMonotonicMs();
+            const elapsedMs = clampElapsedMs(getMonotonicMs() - shownAt, totalSeconds);
+            triggerHaptic('light');
+            setPhoto({
+              uri,
+              base64,
+              capturedElapsedMs: elapsedMs,
+              roundId: currentRound.id,
+            });
+            setCapturePhase('confirm');
+          }}
+        />
       );
     }
 
