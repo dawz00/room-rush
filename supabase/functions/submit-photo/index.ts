@@ -3,7 +3,7 @@
 // uploads compressed JPEG to private bucket `round-photos`, invokes ImageVerificationService,
 // and persists result atomically via `record_submission_internal`.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+import { createClient } from 'npm:@supabase/supabase-js@2';
 import { ImageVerificationService } from '../_shared/imageVerificationService.ts';
 
 const corsHeaders = {
@@ -49,12 +49,15 @@ Deno.serve(async (req) => {
 
   const userClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: authHeader } },
+    auth: { persistSession: false, autoRefreshToken: false },
   });
-  const adminClient = createClient(supabaseUrl, serviceKey);
+  const adminClient = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 
   const { data: userData, error: userErr } = await userClient.auth.getUser();
   if (userErr || !userData?.user) {
-    return jsonRes({ status: 'error', reason_code: 'BAD_REQUEST', message_key: 'err_unauthenticated' }, 401);
+    return jsonRes({ status: 'error', reason_code: 'BAD_REQUEST', message_key: 'err_unauthenticated', detail: userErr?.message }, 401);
   }
   const userId = userData.user.id;
 
@@ -102,9 +105,13 @@ Deno.serve(async (req) => {
     .from('rounds')
     .select('id, match_id, item_id, status, started_at, deadline_at')
     .eq('id', roundId)
-    .single();
+    .maybeSingle();
 
-  if (roundErr || !roundRow) {
+  if (roundErr) {
+    console.error('round lookup error:', roundErr);
+    return jsonRes({ status: 'error', reason_code: 'PROVIDER_ERROR', message_key: 'verify_error', detail: roundErr.message }, 500);
+  }
+  if (!roundRow) {
     return jsonRes({ status: 'error', reason_code: 'ROUND_CLOSED', message_key: 'verify_round_closed' }, 404);
   }
 
