@@ -1,0 +1,26 @@
+# Dependencies & builds
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+*.tsbuildinfo
+
+# Secrets & environment
+.env
+.env.local
+.env.*.local
+supabase/functions/.env
+supabase/.temp/
+supabase/.branches/
+
+# Native / IDE
+.DS_Store
+*.pem
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+app/ios/
+app/android/

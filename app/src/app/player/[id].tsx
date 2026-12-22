@@ -1,0 +1,319 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ReportModal } from '@/components/ReportModal';
+import {
+  Avatar,
+  Button,
+  Card,
+  LoadingState,
+  RankBadge,
+  Screen,
+  useToast,
+} from '@/components/ui';
+import {
+  blockUser,
+  createLobby,
+  getFriendlyError,
+  getPlayerProfile,
+  inviteToLobby,
+  sendFriendRequest,
+  unblockUser,
+} from '@/lib/api';
+import { useAuth } from '@/lib/authContext';
+import { formatElapsedMs, formatPercent } from '@/lib/gameRules';
+import type { PlayerProfile } from '@/lib/types';
+import { colors, divisionColors, radius, spacing } from '@/theme';
+
+export default function PlayerProfileScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { user, language, t } = useAuth();
+  const { showToast } = useToast();
+
+  const [data, setData] = useState<PlayerProfile | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    try {
+      const pp = await getPlayerProfile(id);
+      setData(pp);
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    }
+  }, [id, language, showToast]);
+
+  useEffect(() => {
+    const tId = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(tId);
+  }, [load]);
+
+  if (!data) {
+    return (
+      <Screen>
+        <LoadingState label={t('common.loading')} />
+      </Screen>
+    );
+  }
+
+  const p = data.profile;
+  const isMe = user?.id === p.id;
+
+  const handleAddFriend = async () => {
+    try {
+      await sendFriendRequest(p.id);
+      showToast(t('friends.requestSent'), 'success');
+      void load();
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    }
+  };
+
+  const handleChallenge = async () => {
+    try {
+      const lobby = await createLobby('1v1', false);
+      await inviteToLobby(lobby.match_id, p.id);
+      router.push({ pathname: '/lobby/[id]', params: { id: lobby.match_id } });
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    }
+  };
+
+  const handleToggleBlock = async () => {
+    try {
+      if (data.is_blocked) {
+        await unblockUser(p.id);
+        showToast(t('player.unblocked'), 'info');
+      } else {
+        await blockUser(p.id);
+        showToast(t('player.blocked'), 'info');
+      }
+      void load();
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    }
+  };
+
+  return (
+    <Screen scroll edges={['top', 'bottom', 'left', 'right']} contentStyle={styles.content}>
+      <View style={styles.navBar}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Ionicons name="chevron-back" size={24} color={colors.white} />
+        </Pressable>
+        <Text allowFontScaling style={styles.navTitle}>
+          {t('player.title')}
+        </Text>
+        <View style={styles.spacer} />
+      </View>
+
+      <Card style={styles.heroCard}>
+        <Avatar
+          avatarKey={p.avatar}
+          size={78}
+          ringColor={divisionColors[p.rank_tier]}
+          presence={data.presence}
+        />
+        <Text allowFontScaling style={styles.name}>
+          {p.display_name || p.username}
+        </Text>
+        <Text allowFontScaling style={styles.handle}>
+          @{p.username}
+        </Text>
+        <RankBadge
+          tier={p.rank_tier}
+          rating={p.rating}
+          size="lg"
+          label={t(`divisions.${p.rank_tier}`)}
+        />
+      </Card>
+
+      {!isMe ? (
+        <View style={styles.actionRow}>
+          {!data.is_friend && data.friend_request === 'none' ? (
+            <Button title={t('player.addFriend')} size="md" onPress={handleAddFriend} style={styles.flex} />
+          ) : null}
+          <Button
+            title={t('player.challenge')}
+            variant="blue"
+            size="md"
+            onPress={handleChallenge}
+            style={styles.flex}
+          />
+        </View>
+      ) : null}
+
+      {p.is_private && !isMe ? (
+        <Card style={styles.privateCard}>
+          <Ionicons name="lock-closed-outline" size={28} color={colors.textMuted} />
+          <Text allowFontScaling style={styles.privateText}>
+            {t('player.privateProfile')}
+          </Text>
+        </Card>
+      ) : (
+        <>
+          <Card style={styles.sectionCard}>
+            <Text allowFontScaling style={styles.sectionLabel}>
+              {t('player.stats')}
+            </Text>
+            {[
+              { k: t('profile.wins'), v: String(p.wins) },
+              { k: t('profile.losses'), v: String(p.losses) },
+              { k: t('profile.totalFound'), v: String(data.stats.total_items_found) },
+              { k: t('profile.fastestFind'), v: formatElapsedMs(data.stats.fastest_find_ms) },
+              { k: t('profile.accuracy'), v: formatPercent(data.stats.accuracy) },
+            ].map((row) => (
+              <View key={row.k} style={styles.statLine}>
+                <Text allowFontScaling style={styles.statKey}>{row.k}</Text>
+                <Text allowFontScaling style={styles.statVal}>{row.v}</Text>
+              </View>
+            ))}
+          </Card>
+
+          {data.achievements.length > 0 ? (
+            <Card style={styles.sectionCard}>
+              <Text allowFontScaling style={styles.sectionLabel}>
+                {t('player.achievements')}
+              </Text>
+              <View style={styles.achGrid}>
+                {data.achievements.map((a) => (
+                  <View
+                    key={a.code}
+                    style={[styles.achTile, !a.unlocked_at && styles.achLocked]}
+                  >
+                    <Text style={styles.achEmoji}>{a.icon || '🏅'}</Text>
+                    <Text allowFontScaling numberOfLines={2} style={styles.achTitle}>
+                      {a.title}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </Card>
+          ) : null}
+        </>
+      )}
+
+      {!isMe ? (
+        <View style={styles.dangerRow}>
+          <Button
+            title={data.is_blocked ? t('player.unblock') : t('player.block')}
+            variant="secondary"
+            size="sm"
+            onPress={handleToggleBlock}
+            style={styles.flex}
+          />
+          <Button
+            title={t('player.report')}
+            variant="danger"
+            size="sm"
+            onPress={() => setReportOpen(true)}
+            style={styles.flex}
+          />
+        </View>
+      ) : null}
+
+      <ReportModal
+        visible={reportOpen}
+        onClose={() => setReportOpen(false)}
+        userId={p.id}
+        username={p.username}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    paddingVertical: spacing.sm,
+    gap: spacing.md,
+  },
+  flex: { flex: 1 },
+  navBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navTitle: {
+    color: colors.white,
+    fontSize: 16,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  spacer: { width: 40 },
+  heroCard: {
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  name: {
+    color: colors.white,
+    fontSize: 22,
+    fontWeight: '900',
+    marginTop: spacing.xs,
+  },
+  handle: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    marginBottom: spacing.xs,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  privateCard: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xxl,
+  },
+  privateText: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  sectionCard: {
+    gap: spacing.sm,
+  },
+  sectionLabel: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  statLine: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 5,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.surfaceBorder,
+  },
+  statKey: { color: colors.textSecondary, fontSize: 13 },
+  statVal: { color: colors.white, fontSize: 14, fontWeight: '800' },
+  achGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  achTile: {
+    width: '30.5%',
+    backgroundColor: colors.surface2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.neonLime,
+    padding: spacing.sm,
+    alignItems: 'center',
+    gap: 4,
+  },
+  achLocked: { opacity: 0.35, borderColor: colors.surfaceBorder },
+  achEmoji: { fontSize: 22 },
+  achTitle: { color: colors.white, fontSize: 11, textAlign: 'center', fontWeight: '700' },
+  dangerRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+});

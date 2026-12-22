@@ -1,0 +1,649 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ModePickerModal } from '@/components/ModePickerModal';
+import {
+  Avatar,
+  Button,
+  Card,
+  ModalSheet,
+  RankBadge,
+  Screen,
+  useToast,
+} from '@/components/ui';
+import { APP_NAME } from '@/config/app';
+import { trackEvent } from '@/lib/analytics';
+import {
+  createLobby,
+  getActiveMatch,
+  getFriendlyError,
+  getMatchHistory,
+  getMyInvites,
+  joinLobby,
+  respondInvite,
+} from '@/lib/api';
+import { useAuth } from '@/lib/authContext';
+import { useUserRealtime } from '@/lib/realtime';
+import type { Invite, MatchHistoryRow, Mode } from '@/lib/types';
+import { colors, radius, spacing } from '@/theme';
+
+export default function HomeScreen() {
+  const { profile, user, language, unreadCount, supabaseReady, t, refreshNotifications } =
+    useAuth();
+  const { showToast } = useToast();
+
+  const [playModeOpen, setPlayModeOpen] = useState(false);
+  const [friendsModalOpen, setFriendsModalOpen] = useState(false);
+  const [createModeOpen, setCreateModeOpen] = useState(false);
+  const [joinCode, setJoinCode] = useState('');
+  const [joining, setJoining] = useState(false);
+  const [creating, setCreating] = useState(false);
+
+  const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [lastMatch, setLastMatch] = useState<MatchHistoryRow | null>(null);
+
+  const loadHomeData = useCallback(async () => {
+    if (!supabaseReady || !user) return;
+    try {
+      const [active, myInvites, history] = await Promise.all([
+        getActiveMatch().catch(() => null),
+        getMyInvites().catch(() => []),
+        getMatchHistory(user.id, 0, 1).catch(() => []),
+      ]);
+      setActiveMatchId(active);
+      setInvites(myInvites ?? []);
+      setLastMatch(history?.[0] ?? null);
+    } catch {
+      // Keep UI calm if background home sync fails
+    }
+  }, [supabaseReady, user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadHomeData();
+      void refreshNotifications();
+    }, [loadHomeData, refreshNotifications])
+  );
+
+  useUserRealtime(user?.id, (event) => {
+    if (event === 'invite' || event === 'matched') {
+      void loadHomeData();
+    }
+  });
+
+  const handleStartMatchmaking = (mode: Mode) => {
+    setPlayModeOpen(false);
+    trackEvent('play_now_mode_selected', { mode });
+    router.push({ pathname: '/matchmaking', params: { mode } });
+  };
+
+  const handleCreateLobby = async (mode: Mode) => {
+    setCreateModeOpen(false);
+    setCreating(true);
+    try {
+      const res = await createLobby(mode, false);
+      trackEvent('lobby_created', { mode });
+      router.push({ pathname: '/lobby/[id]', params: { id: res.match_id } });
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleJoinByCode = async () => {
+    const code = joinCode.trim().toUpperCase();
+    if (!code) return;
+    setJoining(true);
+    try {
+      const res = await joinLobby(code);
+      setFriendsModalOpen(false);
+      setJoinCode('');
+      router.push({ pathname: '/lobby/[id]', params: { id: res.match_id } });
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  const handleInviteResponse = async (invite: Invite, accept: boolean) => {
+    try {
+      const res = await respondInvite(invite.id, accept);
+      setInvites((cur) => cur.filter((i) => i.id !== invite.id));
+      if (accept && res?.match_id) {
+        router.push({ pathname: '/lobby/[id]', params: { id: res.match_id } });
+      }
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    }
+  };
+
+  const lastResultLabel = !lastMatch
+    ? t('home.noMatches')
+    : lastMatch.result === 'win'
+      ? t('home.win')
+      : lastMatch.result === 'loss'
+        ? t('home.loss')
+        : t('home.draw');
+
+  const lastResultColor = !lastMatch
+    ? colors.textSecondary
+    : lastMatch.result === 'win'
+      ? colors.success
+      : lastMatch.result === 'loss'
+        ? colors.error
+        : colors.warning;
+
+  return (
+    <Screen scroll contentStyle={styles.content}>
+      {/* Top Player Bar */}
+      <View style={styles.topBar}>
+        <Pressable
+          onPress={() => router.push('/(tabs)/profile')}
+          style={styles.playerChip}
+        >
+          <Avatar avatarKey={profile?.avatar} size={42} />
+          <View style={styles.playerMeta}>
+            <Text allowFontScaling numberOfLines={1} style={styles.handle}>
+              @{profile?.username ?? 'guest'}
+            </Text>
+            <RankBadge
+              tier={profile?.rank_tier ?? 'rookie'}
+              rating={profile?.rating ?? 1000}
+              size="sm"
+              label={t(`divisions.${profile?.rank_tier ?? 'rookie'}`)}
+            />
+          </View>
+        </Pressable>
+
+        <View style={styles.topIcons}>
+          <Pressable
+            onPress={() => router.push('/notifications')}
+            style={styles.iconBtn}
+            accessibilityLabel={t('notifications.title')}
+          >
+            <Ionicons name="notifications-outline" size={22} color={colors.white} />
+            {unreadCount > 0 ? (
+              <View style={styles.badge}>
+                <Text allowFontScaling={false} style={styles.badgeText}>
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/settings')}
+            style={styles.iconBtn}
+            accessibilityLabel={t('profile.settings')}
+          >
+            <Ionicons name="settings-outline" size={22} color={colors.white} />
+          </Pressable>
+        </View>
+      </View>
+
+      {!supabaseReady ? (
+        <Card accentColor={colors.warning} style={styles.noticeCard}>
+          <Ionicons name="cloud-offline-outline" size={18} color={colors.warning} />
+          <Text allowFontScaling style={styles.noticeText}>
+            {t('common.connectSupabase')}
+          </Text>
+        </Card>
+      ) : null}
+
+      {/* Rejoin Active Match Banner */}
+      {activeMatchId ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/match/[id]', params: { id: activeMatchId } })}
+          style={styles.rejoinBanner}
+        >
+          <View style={styles.rejoinDot} />
+          <View style={styles.flex}>
+            <Text allowFontScaling style={styles.rejoinTitle}>
+              {t('home.rejoinMatch')}
+            </Text>
+            <Text allowFontScaling style={styles.rejoinSub}>
+              {t('home.rejoinSub')}
+            </Text>
+          </View>
+          <Ionicons name="arrow-forward-circle" size={28} color={colors.bg} />
+        </Pressable>
+      ) : null}
+
+      {/* Pending Invites */}
+      {invites.length > 0 ? (
+        <View style={styles.invitesWrap}>
+          <Text allowFontScaling style={styles.sectionLabel}>
+            {t('home.pendingInvites')}
+          </Text>
+          {invites.map((inv) => (
+            <Card key={inv.id} accentColor={colors.electricBlue} style={styles.inviteCard}>
+              <View style={styles.inviteRow}>
+                <Avatar avatarKey={inv.from.avatar} size={36} />
+                <Text allowFontScaling style={styles.inviteText}>
+                  {t('home.invitedYou', {
+                    name: `@${inv.from.username}`,
+                    mode: t(`modes.${inv.mode}Short`),
+                  })}
+                </Text>
+              </View>
+              <View style={styles.inviteActions}>
+                <Button
+                  title={t('common.accept')}
+                  size="sm"
+                  onPress={() => void handleInviteResponse(inv, true)}
+                  style={styles.flex}
+                />
+                <Button
+                  title={t('common.decline')}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => void handleInviteResponse(inv, false)}
+                  style={styles.flex}
+                />
+              </View>
+            </Card>
+          ))}
+        </View>
+      ) : null}
+
+      {/* Hero Title + PLAY NOW */}
+      <View style={styles.hero}>
+        <Text allowFontScaling style={styles.heroKicker}>
+          {APP_NAME}
+        </Text>
+        <Button
+          title={t('home.playNow')}
+          subtitle={t('home.playNowSub')}
+          size="xl"
+          onPress={() => setPlayModeOpen(true)}
+          leftIcon={<Ionicons name="flash" size={28} color={colors.inkOnLime} />}
+          style={styles.playBtn}
+        />
+      </View>
+
+      {/* Secondary Actions */}
+      <View style={styles.actionsGrid}>
+        <Pressable
+          onPress={() => setFriendsModalOpen(true)}
+          style={({ pressed }) => [styles.actionTile, pressed && styles.pressed]}
+        >
+          <View style={[styles.tileIcon, { backgroundColor: 'rgba(79,124,255,0.2)' }]}>
+            <Ionicons name="people" size={22} color={colors.electricBlue} />
+          </View>
+          <Text allowFontScaling style={styles.tileTitle}>
+            {t('home.playWithFriends')}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => router.push('/(tabs)/leaderboard')}
+          style={({ pressed }) => [styles.actionTile, pressed && styles.pressed]}
+        >
+          <View style={[styles.tileIcon, { backgroundColor: 'rgba(255,200,61,0.18)' }]}>
+            <Ionicons name="trophy" size={22} color="#FFC83D" />
+          </View>
+          <Text allowFontScaling style={styles.tileTitle}>
+            {t('home.leaderboard')}
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Daily Challenge (Coming Soon) */}
+      <Card style={styles.dailyCard}>
+        <View style={styles.dailyRow}>
+          <View style={[styles.tileIcon, { backgroundColor: colors.surface2 }]}>
+            <Ionicons name="flame-outline" size={22} color={colors.textMuted} />
+          </View>
+          <View style={styles.flex}>
+            <Text allowFontScaling style={styles.dailyTitle}>
+              {t('home.dailyChallenge')}
+            </Text>
+            <Text allowFontScaling style={styles.dailySub}>
+              {t('common.comingSoon')}
+            </Text>
+          </View>
+          <View style={styles.soonChip}>
+            <Text allowFontScaling style={styles.soonText}>
+              {t('common.comingSoon').toUpperCase()}
+            </Text>
+          </View>
+        </View>
+      </Card>
+
+      {/* Bottom Stats Strip */}
+      <View style={styles.statsRow}>
+        <Card style={styles.statBox}>
+          <Text allowFontScaling style={styles.statValue}>
+            {profile?.wins ?? 0}
+          </Text>
+          <Text allowFontScaling style={styles.statLabel}>
+            {t('home.wins')}
+          </Text>
+        </Card>
+        <Card style={styles.statBox}>
+          <Text allowFontScaling style={[styles.statValue, { color: colors.warning }]}>
+            {profile?.current_streak ?? 0}
+          </Text>
+          <Text allowFontScaling style={styles.statLabel}>
+            {t('home.streak')}
+          </Text>
+        </Card>
+        <Card style={styles.statBox}>
+          <Text allowFontScaling style={[styles.statValue, { color: lastResultColor, fontSize: 16 }]}>
+            {lastResultLabel}
+          </Text>
+          <Text allowFontScaling style={styles.statLabel}>
+            {t('home.lastResult')}
+          </Text>
+        </Card>
+      </View>
+
+      {/* Mode Picker for Quick Match */}
+      <ModePickerModal
+        visible={playModeOpen}
+        onClose={() => setPlayModeOpen(false)}
+        onSelect={handleStartMatchmaking}
+        selectedMode="1v1"
+      />
+
+      {/* Play with Friends sheet */}
+      <ModalSheet
+        visible={friendsModalOpen}
+        onClose={() => setFriendsModalOpen(false)}
+        title={t('home.playWithFriends')}
+      >
+        <Button
+          title={t('home.createLobby')}
+          size="lg"
+          loading={creating}
+          leftIcon={<Ionicons name="add-circle-outline" size={20} color={colors.inkOnLime} />}
+          onPress={() => {
+            setFriendsModalOpen(false);
+            setCreateModeOpen(true);
+          }}
+        />
+        <View style={styles.joinDivider} />
+        <Text allowFontScaling style={styles.sectionLabel}>
+          {t('home.joinByCode')}
+        </Text>
+        <View style={styles.joinRow}>
+          <TextInput
+            value={joinCode}
+            onChangeText={(v) => setJoinCode(v.toUpperCase())}
+            placeholder={t('home.joinCodePlaceholder')}
+            placeholderTextColor={colors.textMuted}
+            autoCapitalize="characters"
+            maxLength={10}
+            style={styles.codeInput}
+          />
+          <Button
+            title={t('home.join')}
+            variant="blue"
+            loading={joining}
+            onPress={() => void handleJoinByCode()}
+          />
+        </View>
+      </ModalSheet>
+
+      {/* Mode Picker for Create Lobby */}
+      <ModePickerModal
+        visible={createModeOpen}
+        onClose={() => setCreateModeOpen(false)}
+        onSelect={(m) => void handleCreateLobby(m)}
+        title={t('home.createLobby')}
+        selectedMode="1v1"
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    paddingTop: spacing.sm,
+    gap: spacing.md,
+  },
+  flex: { flex: 1 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  playerChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flex: 1,
+  },
+  playerMeta: {
+    gap: 3,
+    flexShrink: 1,
+  },
+  handle: {
+    color: colors.white,
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  topIcons: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    backgroundColor: colors.error,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  badgeText: {
+    color: colors.white,
+    fontSize: 10,
+    fontWeight: '900',
+  },
+  noticeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    backgroundColor: 'rgba(255,181,71,0.08)',
+  },
+  noticeText: {
+    color: colors.warning,
+    fontSize: 13,
+    fontWeight: '600',
+    flex: 1,
+  },
+  rejoinBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.electricBlue,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+  },
+  rejoinDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.neonLime,
+  },
+  rejoinTitle: {
+    color: colors.white,
+    fontSize: 14,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  rejoinSub: {
+    color: 'rgba(255,255,255,0.82)',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  invitesWrap: {
+    gap: spacing.sm,
+  },
+  sectionLabel: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  inviteCard: {
+    gap: spacing.sm,
+    padding: spacing.md,
+  },
+  inviteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  inviteText: {
+    color: colors.white,
+    fontSize: 14,
+    fontWeight: '700',
+    flex: 1,
+  },
+  inviteActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  hero: {
+    alignItems: 'stretch',
+    gap: spacing.md,
+    paddingVertical: spacing.lg,
+  },
+  heroKicker: {
+    color: colors.electricBlue,
+    fontSize: 14,
+    fontWeight: '900',
+    letterSpacing: 3.5,
+    textAlign: 'center',
+  },
+  playBtn: {
+    width: '100%',
+    minHeight: 84,
+  },
+  actionsGrid: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  actionTile: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  pressed: {
+    opacity: 0.82,
+  },
+  tileIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileTitle: {
+    color: colors.white,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  dailyCard: {
+    opacity: 0.72,
+    padding: spacing.md,
+  },
+  dailyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  dailyTitle: {
+    color: colors.textSecondary,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  dailySub: {
+    color: colors.textMuted,
+    fontSize: 12,
+  },
+  soonChip: {
+    backgroundColor: colors.surface2,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+  },
+  soonText: {
+    color: colors.textMuted,
+    fontSize: 10,
+    fontWeight: '900',
+  },
+  statsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  statBox: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+    gap: 2,
+  },
+  statValue: {
+    color: colors.white,
+    fontSize: 22,
+    fontWeight: '900',
+  },
+  statLabel: {
+    color: colors.textMuted,
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  joinDivider: {
+    height: 1,
+    backgroundColor: colors.surfaceBorder,
+    marginVertical: spacing.xs,
+  },
+  joinRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    alignItems: 'center',
+  },
+  codeInput: {
+    flex: 1,
+    backgroundColor: colors.surface2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+    color: colors.white,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+  },
+});

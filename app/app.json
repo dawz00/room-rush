@@ -1,0 +1,74 @@
+{
+  "expo": {
+    "name": "ROOM RUSH",
+    "slug": "room-rush",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "roomrush",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0B1020",
+    "ios": {
+      "bundleIdentifier": "com.roomrush.app",
+      "usesAppleSignIn": true,
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "ROOM RUSH uses your camera only when you tap the shutter to take a photo of a household item during a match. No video is recorded or uploaded in the background."
+      }
+    },
+    "android": {
+      "package": "com.roomrush.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B1020",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B1020",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 96
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "ROOM RUSH uses your camera only when you tap the shutter to take a photo of a household item during a match. No video is recorded or uploaded in the background.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#C8F45A",
+          "defaultChannel": "default"
+        }
+      ],
+      "expo-apple-authentication",
+      "expo-localization"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
