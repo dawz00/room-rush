@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { ARENA_ORDER, ArenaHeroCard, resolveArenaTheme } from '@/components/ArenaHeroCard';
+import { ArenaStage } from '@/components/ArenaStage';
 import { HOW_TO_PLAY_KEY, HowToPlayModal } from '@/components/HowToPlayModal';
 import { InstallAppBanner, InstallGuideModal } from '@/components/InstallAppBanner';
 import { ModePickerModal } from '@/components/ModePickerModal';
@@ -498,7 +499,9 @@ export default function HomeScreen() {
           };
 
           return (
-            <>
+            <View style={styles.arenaStageWrap}>
+              <ArenaStage arena={activeArena} />
+
               <Text allowFontScaling style={[styles.heroKicker, { color: activeArena.accent }]}>
                 {APP_NAME} · {activeArena.icon}{' '}
                 {(language === 'ru' ? activeArena.nameRu : activeArena.nameEn).toUpperCase()}
@@ -563,9 +566,13 @@ export default function HomeScreen() {
                   borderWidth: 2,
                   borderBottomWidth: 5,
                   borderColor: activeArena.accent,
+                  shadowColor: activeArena.accent,
+                  shadowOpacity: 0.7,
+                  shadowRadius: 14,
+                  shadowOffset: { width: 0, height: 0 },
                 }}
               />
-            </>
+            </View>
           );
         })()}
 
@@ -969,6 +976,15 @@ const makeStyles = (c: PaletteColors) => ({
   },
   friendsCard: {
     padding: spacing.md,
+  },
+  arenaStageWrap: {
+    borderRadius: 16,
+    overflow: 'hidden' as const,
+    paddingTop: 56,
+    paddingBottom: 18,
+    paddingHorizontal: spacing.md,
+    gap: spacing.sm,
+    alignItems: 'stretch' as const,
   },
   thumbZone: {
     marginTop: 'auto' as const,
