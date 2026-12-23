@@ -444,3 +444,20 @@ export interface HeadToHead {
   opp_wins: number;
   draws: number;
 }
+
+export interface DailyGiftStatus {
+  claimed: boolean;
+  reward_coins: number;
+}
+
+export interface Club {
+  id: string;
+  name: string;
+  tag: string;
+  icon: string;
+  description: string;
+  member_count: number;
+  total_rating: number;
+  is_member: boolean;
+  is_owner: boolean;
+}

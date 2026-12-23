@@ -9,16 +9,18 @@ interface RoadmapTier {
   tier: RankTier;
   min: number;
   max: number | null;
+  rewardEn: string;
+  rewardRu: string;
 }
 
 const ROADMAP_TIERS: RoadmapTier[] = [
-  { tier: 'rookie', min: 0, max: 899 },
-  { tier: 'bronze', min: 900, max: 1099 },
-  { tier: 'silver', min: 1100, max: 1299 },
-  { tier: 'gold', min: 1300, max: 1499 },
-  { tier: 'platinum', min: 1500, max: 1699 },
-  { tier: 'diamond', min: 1700, max: 1899 },
-  { tier: 'master', min: 1900, max: null },
+  { tier: 'rookie', min: 0, max: 899, rewardEn: 'Start', rewardRu: 'Старт' },
+  { tier: 'bronze', min: 900, max: 1099, rewardEn: '+50 🪙', rewardRu: '+50 🪙' },
+  { tier: 'silver', min: 1100, max: 1299, rewardEn: 'Frame', rewardRu: 'Рамка' },
+  { tier: 'gold', min: 1300, max: 1499, rewardEn: '+150 🪙', rewardRu: '+150 🪙' },
+  { tier: 'platinum', min: 1500, max: 1699, rewardEn: 'Title', rewardRu: 'Звание' },
+  { tier: 'diamond', min: 1700, max: 1899, rewardEn: '+300 🪙', rewardRu: '+300 🪙' },
+  { tier: 'master', min: 1900, max: null, rewardEn: 'Crown 👑', rewardRu: 'Корона 👑' },
 ];
 
 function getTierForRating(rating: number): {
@@ -86,25 +88,28 @@ export function RanksModal({ visible, onClose, rating }: RanksModalProps) {
       >
         {ROADMAP_TIERS.map((row) => {
           const isCurrent = row.tier === info.current.tier;
+          const isUnlocked = rating >= row.min;
           const color = divisionColors[row.tier];
-          const rangeLabel = row.max === null ? `${row.min}+ MMR` : `${row.min}–${row.max} MMR`;
+          const rangeLabel = row.max === null ? `${row.min}+` : `${row.min}–${row.max}`;
+          const rewardLabel = language === 'ru' ? row.rewardRu : row.rewardEn;
           return (
             <View
               key={row.tier}
               style={[
                 styles.tierRow,
+                !isUnlocked && styles.tierRowLocked,
                 isCurrent && {
                   borderColor: color,
                   backgroundColor: `${color}1A`,
                 },
               ]}
             >
-              <RankBadge
-                tier={row.tier}
-                size="sm"
-                label={t(`divisions.${row.tier}`)}
-              />
-              <View style={styles.tierRight}>
+              <View style={styles.tierLeft}>
+                <RankBadge
+                  tier={row.tier}
+                  size="sm"
+                  label={t(`divisions.${row.tier}`)}
+                />
                 <Text
                   allowFontScaling={false}
                   style={[
@@ -114,6 +119,26 @@ export function RanksModal({ visible, onClose, rating }: RanksModalProps) {
                 >
                   {rangeLabel}
                 </Text>
+              </View>
+              <View style={styles.tierRight}>
+                <View
+                  style={[
+                    styles.rewardPill,
+                    isUnlocked
+                      ? { borderColor: color, backgroundColor: `${color}22` }
+                      : styles.rewardPillLocked,
+                  ]}
+                >
+                  <Text
+                    allowFontScaling={false}
+                    style={[
+                      styles.rewardText,
+                      isUnlocked ? { color: colors.textPrimary } : styles.rewardTextLocked,
+                    ]}
+                  >
+                    {isUnlocked ? `✓ ${rewardLabel}` : `🔒 ${rewardLabel}`}
+                  </Text>
+                </View>
                 {isCurrent ? (
                   <View style={[styles.youPill, { backgroundColor: color }]}>
                     <Text allowFontScaling={false} style={styles.youText}>
@@ -168,19 +193,47 @@ const makeStyles = (c: PaletteColors) => ({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: c.surfaceBorder,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
     paddingVertical: 10,
-    gap: spacing.sm,
+    gap: spacing.xs,
+  },
+  tierRowLocked: {
+    opacity: 0.72,
+  },
+  tierLeft: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.xs,
+    flexShrink: 1,
+    minWidth: 0,
   },
   tierRight: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: spacing.xs,
+    gap: 5,
+    flexShrink: 0,
   },
   rangeText: {
     color: c.textSecondary,
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '800' as const,
+  },
+  rewardPill: {
+    borderRadius: radius.full,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  rewardPillLocked: {
+    backgroundColor: c.surface,
+    borderColor: c.surfaceBorder,
+  },
+  rewardText: {
+    fontSize: 10,
+    fontWeight: '900' as const,
+  },
+  rewardTextLocked: {
+    color: c.textMuted,
   },
   youPill: {
     borderRadius: radius.full,

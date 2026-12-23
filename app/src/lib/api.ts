@@ -11,8 +11,10 @@ import type {
   BlockedUser,
   Category,
   CategoryStat,
+  Club,
   CosmeticItem,
   DailyChallengeState,
+  DailyGiftStatus,
   DailyQuest,
   Friend,
   FriendRequest,
@@ -400,4 +402,24 @@ export const buyCosmetic = (code: string) =>
 
 export const equipCosmetic = (code: string, slot: 'avatar' | 'frame' | 'title') =>
   callRpc<void>('equip_cosmetic', { p_code: code, p_slot: slot });
+
+// --- Daily Gift & Clubs (v1.6.0) ---
+export const getDailyGiftStatus = () => callRpc<DailyGiftStatus>('get_daily_gift_status');
+
+export const claimDailyGift = () =>
+  callRpc<{ claimed: boolean; reward_coins: number; coins: number }>('claim_daily_gift');
+
+export const getClubs = () => callRpc<Club[]>('get_clubs');
+
+export const createClub = (name: string, tag: string, icon: string, description: string) =>
+  callRpc<{ id: string; tag: string }>('create_club', {
+    p_name: name,
+    p_tag: tag,
+    p_icon: icon,
+    p_description: description,
+  });
+
+export const joinClub = (clubId: string) => callRpc<void>('join_club', { p_club_id: clubId });
+
+export const leaveClub = () => callRpc<void>('leave_club');
 

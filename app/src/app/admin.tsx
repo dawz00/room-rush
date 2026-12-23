@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { ThemePickerModal } from '@/components/ThemePickerModal';
 import {
   AdminBadge,
@@ -47,7 +47,15 @@ type AdminTab = 'sandbox' | 'config' | 'metrics' | 'items' | 'reports' | 'failur
 const TAB_ORDER: AdminTab[] = ['sandbox', 'config', 'metrics', 'items', 'reports', 'failures', 'users'];
 
 export default function AdminScreen() {
-  const { isAdmin, language, t } = useAuth();
+  const {
+    isAdmin,
+    language,
+    cleanUiEnabled,
+    setCleanUiEnabled,
+    adminModeEnabled,
+    setAdminModeEnabled,
+    t,
+  } = useAuth();
   const { showToast } = useToast();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
@@ -319,6 +327,37 @@ export default function AdminScreen() {
                 style={styles.flex}
               />
             </View>
+          </Card>
+
+          <Card style={styles.colCard}>
+            <Text allowFontScaling style={styles.sectionLabel}>
+              {language === 'ru' ? 'БЫСТРЫЕ ПЕРЕКЛЮЧАТЕЛИ' : 'QUICK UI TOGGLES'}
+            </Text>
+            <View style={styles.toggleRow}>
+              <Text allowFontScaling style={styles.rowTitle}>
+                {language === 'ru' ? 'Чистый интерфейс (beta)' : 'Clean UI (beta)'}
+              </Text>
+              <Switch
+                value={cleanUiEnabled}
+                onValueChange={(v) => void setCleanUiEnabled(v)}
+                trackColor={{ false: colors.surface2, true: colors.electricBlue }}
+                thumbColor={colors.white}
+              />
+            </View>
+            <View style={styles.toggleRow}>
+              <Text allowFontScaling style={styles.rowTitle}>
+                {language === 'ru' ? 'Показывать значок админа' : 'Show Admin Badge'}
+              </Text>
+              <Switch
+                value={adminModeEnabled}
+                onValueChange={(v) => void setAdminModeEnabled(v)}
+                trackColor={{ false: colors.surface2, true: colors.neonLime }}
+                thumbColor={colors.white}
+              />
+            </View>
+            <Text allowFontScaling style={styles.rowSub}>
+              v{APP_VERSION} · Tags: v1.1.0-stable, v1.4.1, v1.5.0
+            </Text>
           </Card>
         </>
       ) : null}
@@ -689,6 +728,13 @@ const makeStyles = (c: PaletteColors) => ({
   metricKey: { color: c.textSecondary, fontSize: 11, fontWeight: '700' as const, textAlign: 'center' as const },
   rowCard: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: spacing.sm, padding: spacing.md },
   colCard: { gap: spacing.xs, padding: spacing.md },
+  toggleRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: spacing.sm,
+    paddingVertical: 2,
+  },
   btnRow: { flexDirection: 'row' as const, gap: spacing.sm, marginTop: spacing.xs },
   emoji: { fontSize: 24 },
   rowTitle: { color: c.textPrimary, fontSize: 14, fontWeight: '800' as const },

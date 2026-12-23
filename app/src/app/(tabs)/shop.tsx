@@ -1,10 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import { Avatar, Button, Card, EmptyState, is3DAvatar, LoadingState, Screen, useToast } from '@/components/ui';
-import { buyCosmetic, equipCosmetic, getFriendlyError, getShopItems } from '@/lib/api';
+import {
+  buyCosmetic,
+  claimDailyGift,
+  equipCosmetic,
+  getDailyGiftStatus,
+  getFriendlyError,
+  getShopItems,
+} from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import { playSound, triggerHaptic } from '@/lib/feedback';
-import type { CosmeticItem } from '@/lib/types';
+import type { CosmeticItem, DailyGiftStatus } from '@/lib/types';
 import { AVATAR_MAP, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 type ShopSlot = 'avatar' | 'frame' | 'title';
@@ -88,8 +103,30 @@ export default function ShopTabScreen() {
 
   const [slot, setSlot] = useState<ShopSlot>('avatar');
   const [items, setItems] = useState<CosmeticItem[]>([]);
+  const [gift, setGift] = useState<DailyGiftStatus>({ claimed: true, reward_coins: 25 });
+  const [claimingGift, setClaimingGift] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyCode, setBusyCode] = useState<string | null>(null);
+
+  const pulse = useSharedValue(1);
+  useEffect(() => {
+    if (!gift.claimed) {
+      pulse.value = withRepeat(
+        withSequence(
+          withTiming(1.02, { duration: 750, easing: Easing.inOut(Easing.ease) }),
+          withTiming(1, { duration: 750, easing: Easing.inOut(Easing.ease) })
+        ),
+        -1,
+        false
+      );
+    } else {
+      pulse.value = withTiming(1, { duration: 200 });
+    }
+  }, [gift.claimed, pulse]);
+
+  const giftPulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulse.value }],
+  }));
 
   const loadShop = useCallback(async () => {
     if (!supabaseReady) {
@@ -97,8 +134,14 @@ export default function ShopTabScreen() {
       return;
     }
     try {
-      const list = await getShopItems();
+      const [list, giftStatus] = await Promise.all([
+        getShopItems(),
+        getDailyGiftStatus().catch(() => null),
+      ]);
       setItems(list ?? []);
+      if (giftStatus) {
+        setGift(giftStatus);
+      }
     } catch (err) {
       showToast(getFriendlyError(err, language), 'error');
     } finally {
@@ -112,6 +155,39 @@ export default function ShopTabScreen() {
     }, 0);
     return () => clearTimeout(tId);
   }, [loadShop]);
+
+  const handleClaimGift = async () => {
+    if (gift.claimed || claimingGift) return;
+    setClaimingGift(true);
+    try {
+      const res = await claimDailyGift();
+      playSound('victory');
+      triggerHaptic('success');
+      showToast(
+        language === 'ru'
+          ? `Получено +${res?.reward_coins ?? gift.reward_coins} 🪙!`
+          : `Claimed +${res?.reward_coins ?? gift.reward_coins} 🪙!`,
+        'success'
+      );
+      setGift((prev) => ({ ...prev, claimed: true }));
+      await Promise.all([refreshProfile(), loadShop()]);
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setClaimingGift(false);
+    }
+  };
+
+  const [utcDay] = useState(() => Math.floor(Date.now() / 86_400_000));
+
+  const spotlightItem = useMemo(() => {
+    const candidates = items
+      .filter((it) => !it.owned && !it.required_achievement)
+      .slice()
+      .sort((a, b) => a.code.localeCompare(b.code));
+    if (candidates.length === 0) return null;
+    return candidates[utcDay % candidates.length];
+  }, [items, utcDay]);
 
   const coins = profile?.coins ?? 0;
   const visibleItems = useMemo(() => {
@@ -359,6 +435,94 @@ export default function ShopTabScreen() {
         contentContainerStyle={styles.gridScroll}
         showsVerticalScrollIndicator={false}
       >
+        {/* Free Daily Gift */}
+        {supabaseReady ? (
+          <Animated.View style={giftPulseStyle}>
+            <Card
+              accentColor={!gift.claimed ? '#EBB73B' : undefined}
+              style={gift.claimed ? { ...styles.giftCard, ...styles.giftCardClaimed } : styles.giftCard}
+            >
+              <View style={styles.giftLeft}>
+                <Text style={styles.giftIcon}>🎁</Text>
+                <View style={styles.giftMeta}>
+                  <Text allowFontScaling style={styles.giftTitle}>
+                    {language === 'ru'
+                      ? `Бесплатный подарок (+${gift.reward_coins} 🪙)`
+                      : `Free Daily Gift (+${gift.reward_coins} 🪙)`}
+                  </Text>
+                  <Text allowFontScaling style={styles.giftSub}>
+                    {gift.claimed
+                      ? language === 'ru'
+                        ? 'Уже получено сегодня · приходите завтра'
+                        : 'Claimed today · come back tomorrow'
+                      : language === 'ru'
+                        ? 'Доступно раз в день'
+                        : 'Ready to claim now'}
+                  </Text>
+                </View>
+              </View>
+              <Button
+                title={
+                  gift.claimed
+                    ? language === 'ru'
+                      ? 'ЗАБРАНО'
+                      : 'CLAIMED'
+                    : language === 'ru'
+                      ? 'ЗАБРАТЬ'
+                      : 'CLAIM'
+                }
+                variant={gift.claimed ? 'secondary' : 'primary'}
+                size="sm"
+                disabled={gift.claimed}
+                loading={claimingGift}
+                onPress={() => void handleClaimGift()}
+              />
+            </Card>
+          </Animated.View>
+        ) : null}
+
+        {/* Daily Spotlight */}
+        {spotlightItem ? (
+          <Pressable
+            onPress={() => {
+              setSlot(spotlightItem.slot);
+              if (coins >= spotlightItem.price_coins) {
+                void handleAction(spotlightItem);
+              } else {
+                showToast(
+                  language === 'ru'
+                    ? `Нужно ${spotlightItem.price_coins} 🪙`
+                    : `Needs ${spotlightItem.price_coins} 🪙`,
+                  'info'
+                );
+              }
+            }}
+            style={styles.spotlightWrap}
+          >
+            <Card
+              accentColor={colors.electricBlue}
+              style={styles.spotlightCard}
+            >
+              <View style={styles.spotlightLeft}>
+                <View style={styles.spotlightBadge}>
+                  <Text allowFontScaling={false} style={styles.spotlightBadgeText}>
+                    {language === 'ru' ? '⚡ ВЫБОР ДНЯ' : '⚡ DAILY SPOTLIGHT'}
+                  </Text>
+                </View>
+                <Text allowFontScaling numberOfLines={1} style={styles.spotlightName}>
+                  {spotlightItem.icon}{' '}
+                  {language === 'ru' ? spotlightItem.name_ru : spotlightItem.name_en}
+                </Text>
+              </View>
+              <View style={styles.spotlightPricePill}>
+                <Text allowFontScaling={false} style={styles.spotlightPriceText}>
+                  🪙 {spotlightItem.price_coins}
+                </Text>
+              </View>
+            </Card>
+          </Pressable>
+        ) : null}
+
         {loading ? (
           <LoadingState label={language === 'ru' ? 'Загрузка...' : 'Loading...'} />
         ) : visibleItems.length === 0 ? (
@@ -451,6 +615,90 @@ const makeStyles = (c: PaletteColors) => ({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.xxxl,
+    gap: spacing.sm,
+  },
+  giftCard: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: spacing.sm,
+    padding: spacing.md,
+  },
+  giftCardClaimed: {
+    opacity: 0.72,
+  },
+  giftLeft: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.sm,
+    flex: 1,
+    minWidth: 0,
+  },
+  giftIcon: {
+    fontSize: 28,
+  },
+  giftMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  giftTitle: {
+    color: c.textPrimary,
+    fontSize: 13,
+    fontWeight: '900' as const,
+  },
+  giftSub: {
+    color: c.textSecondary,
+    fontSize: 11,
+  },
+  spotlightWrap: {
+    marginBottom: 2,
+  },
+  spotlightCard: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  spotlightLeft: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  spotlightBadge: {
+    alignSelf: 'flex-start' as const,
+    backgroundColor: `${c.electricBlue}22`,
+    borderColor: c.electricBlue,
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+  },
+  spotlightBadgeText: {
+    color: c.electricBlue,
+    fontSize: 9,
+    fontWeight: '900' as const,
+    letterSpacing: 0.4,
+  },
+  spotlightName: {
+    color: c.textPrimary,
+    fontSize: 14,
+    fontWeight: '900' as const,
+  },
+  spotlightPricePill: {
+    backgroundColor: 'rgba(235, 183, 59, 0.16)',
+    borderWidth: 1,
+    borderColor: '#EBB73B',
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  spotlightPriceText: {
+    color: '#EBB73B',
+    fontSize: 12,
+    fontWeight: '900' as const,
   },
   gridRows: {
     gap: spacing.sm,
