@@ -217,11 +217,12 @@ function ArenaBackdrop({ arena }: { arena: ArenaTheme }) {
     >
       <Defs>
         <LinearGradient id={`arena-bg-${arena.tier}`} x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={arena.bgStart} stopOpacity="1" />
-          <Stop offset="1" stopColor={arena.bgEnd} stopOpacity="1" />
+          <Stop offset="0" stopColor={arena.accent} stopOpacity="0.20" />
+          <Stop offset="1" stopColor={arena.accent} stopOpacity="0.04" />
         </LinearGradient>
       </Defs>
       <Rect x="0" y="0" width="360" height="120" fill={`url(#arena-bg-${arena.tier})`} />
+
 
       {arena.pattern === 'grid' ? (
         <>
@@ -315,6 +316,9 @@ export const ArenaHeroCard = React.memo(function ArenaHeroCard({
   );
   const arena = resolved.theme;
   const isRu = language === 'ru';
+  const nextDiv = prog.nextTier ? DIVISIONS.find((d) => d.tier === prog.nextTier) : null;
+  const nextArena = prog.nextTier ? ARENA_THEMES[prog.nextTier] : null;
+  const remaining = nextDiv ? Math.max(0, nextDiv.minRating - rating) : 0;
 
   return (
     <Pressable
@@ -336,9 +340,9 @@ export const ArenaHeroCard = React.memo(function ArenaHeroCard({
           <View style={styles.kickerRow}>
             <Text allowFontScaling={false} style={[styles.kicker, { color: arena.accent }]}>
               {resolved.isTraining
-                ? isRu ? 'АРЕНА 0 · ОБУЧЕНИЕ' : 'ARENA 0 · TRAINING'
+                ? isRu ? 'ТРЕНИРОВКА' : 'TRAINING'
                 : resolved.isCustom
-                  ? isRu ? 'КАСТОМНАЯ АРЕНА' : 'CUSTOM ARENA'
+                  ? isRu ? 'КАСТОМ' : 'CUSTOM'
                   : isRu ? `АРЕНА ${arena.arenaNum}` : `ARENA ${arena.arenaNum}`}
               {previewTier ? (isRu ? ' · ПРЕВЬЮ' : ' · PREVIEW') : ''}
             </Text>
@@ -351,28 +355,26 @@ export const ArenaHeroCard = React.memo(function ArenaHeroCard({
             {isRu ? arena.nameRu : arena.nameEn}
           </Text>
 
-          <View style={styles.progRow}>
-            <View style={{ flex: 1 }}>
-              <ProgressBar value={prog.progress} color={arena.accent} height={6} />
-            </View>
-            {(() => {
-              const nextDiv = prog.nextTier
-                ? DIVISIONS.find((d) => d.tier === prog.nextTier)
-                : null;
-              if (!nextDiv) {
-                return (
-                  <Text allowFontScaling={false} style={[styles.nextText, { color: arena.accent }]}>
-                    MAX
-                  </Text>
-                );
-              }
-              const remaining = Math.max(0, nextDiv.minRating - rating);
-              return (
-                <Text allowFontScaling={false} style={styles.nextText}>
-                  +{remaining} →
+          <View style={styles.progBarWrap}>
+            <ProgressBar value={prog.progress} color={arena.accent} height={6} />
+          </View>
+
+          <View style={styles.nextRow}>
+            {nextArena ? (
+              <>
+                <Text allowFontScaling={false} numberOfLines={1} style={styles.nextLabel}>
+                  {isRu ? 'Дальше:' : 'Next:'} {nextArena.icon}{' '}
+                  {isRu ? nextArena.nameRu : nextArena.nameEn}
                 </Text>
-              );
-            })()}
+                <Text allowFontScaling={false} style={[styles.nextRemaining, { color: arena.accent }]}>
+                  +{remaining} MMR
+                </Text>
+              </>
+            ) : (
+              <Text allowFontScaling={false} style={[styles.nextRemaining, { color: arena.accent }]}>
+                {isRu ? '★ МАКС. АРЕНА' : '★ MAX ARENA'}
+              </Text>
+            )}
           </View>
         </View>
 
@@ -410,33 +412,34 @@ export const ArenaHeroCard = React.memo(function ArenaHeroCard({
 const makeStyles = (c: PaletteColors) => ({
   wrap: {
     borderRadius: radius.lg,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
+    borderWidth: 1,
+    borderBottomWidth: 2.5,
     overflow: 'hidden' as const,
     position: 'relative' as const,
+    backgroundColor: c.surface,
   },
   content: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: spacing.sm,
-    paddingVertical: 12,
+    paddingVertical: 11,
     paddingHorizontal: spacing.md,
   },
   emblem: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
+    width: 46,
+    height: 46,
+    borderRadius: 14,
     borderWidth: 1.5,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
   emblemEmoji: {
-    fontSize: 25,
+    fontSize: 24,
   },
   textCol: {
     flex: 1,
     minWidth: 0,
-    gap: 3,
+    gap: 2,
   },
   kickerRow: {
     flexDirection: 'row' as const,
@@ -446,7 +449,7 @@ const makeStyles = (c: PaletteColors) => ({
   kicker: {
     fontSize: 10,
     fontWeight: '900' as const,
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
   },
   ratingText: {
     color: c.textSecondary,
@@ -454,20 +457,29 @@ const makeStyles = (c: PaletteColors) => ({
     fontWeight: '800' as const,
   },
   title: {
-    color: '#FFFFFF',
-    fontSize: 17,
+    color: c.textPrimary,
+    fontSize: 16,
     fontWeight: '900' as const,
   },
-  progRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 8,
+  progBarWrap: {
     marginTop: 2,
   },
-  nextText: {
-    color: c.textMuted,
+  nextRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: 6,
+    marginTop: 2,
+  },
+  nextLabel: {
+    color: c.textSecondary,
+    fontSize: 11,
+    fontWeight: '700' as const,
+    flex: 1,
+  },
+  nextRemaining: {
     fontSize: 10,
-    fontWeight: '800' as const,
+    fontWeight: '900' as const,
   },
   adminArrows: {
     flexDirection: 'row' as const,
@@ -483,3 +495,4 @@ const makeStyles = (c: PaletteColors) => ({
     justifyContent: 'center' as const,
   },
 });
+

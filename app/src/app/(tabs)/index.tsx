@@ -28,7 +28,6 @@ import {
   createLobby,
   getActiveMatch,
   getFriendlyError,
-  getMatchHistory,
   getMyInvites,
   joinLobby,
   respondInvite,
@@ -38,7 +37,8 @@ import { useAuth } from '@/lib/authContext';
 import { getDivisionProgress } from '@/lib/gameRules';
 import { useProgressionUnlocked } from '@/lib/progression';
 import { useUserRealtime } from '@/lib/realtime';
-import type { Category, Invite, MatchHistoryRow, Mode, RankTier } from '@/lib/types';
+import type { Category, Invite, Mode, RankTier } from '@/lib/types';
+
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function HomeScreen() {
@@ -93,23 +93,21 @@ export default function HomeScreen() {
 
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
   const [invites, setInvites] = useState<Invite[]>([]);
-  const [lastMatch, setLastMatch] = useState<MatchHistoryRow | null>(null);
 
   const loadHomeData = useCallback(async () => {
     if (!supabaseReady || !user) return;
     try {
-      const [active, myInvites, history] = await Promise.all([
+      const [active, myInvites] = await Promise.all([
         getActiveMatch().catch(() => null),
         getMyInvites().catch(() => []),
-        getMatchHistory(user.id, 0, 1).catch(() => []),
       ]);
       setActiveMatchId(active);
       setInvites(myInvites ?? []);
-      setLastMatch(history?.[0] ?? null);
     } catch {
       // Keep UI calm if background home sync fails
     }
   }, [supabaseReady, user]);
+
 
   useFocusEffect(
     useCallback(() => {
@@ -216,24 +214,34 @@ export default function HomeScreen() {
     }
   };
 
-  const lastResultLabel = !lastMatch
-    ? t('home.noMatches')
-    : lastMatch.result === 'win'
-      ? t('home.win')
-      : lastMatch.result === 'loss'
-        ? t('home.loss')
-        : t('home.draw');
+  const ROOM_CATEGORIES: Category[] = ['kitchen', 'living_room', 'bedroom', 'bathroom', 'office'];
+  const ITEM_CATEGORIES: Category[] = ['cleaning', 'electronics', 'accessories', 'storage'];
 
-  const lastResultColor = !lastMatch
-    ? colors.textSecondary
-    : lastMatch.result === 'win'
-      ? colors.success
-      : lastMatch.result === 'loss'
-        ? colors.error
+  const totalMatches = (profile?.wins ?? 0) + (profile?.losses ?? 0) + (profile?.draws ?? 0);
+  const winRatePct = totalMatches > 0 ? Math.round(((profile?.wins ?? 0) / totalMatches) * 100) : null;
+  const winRateLabel = winRatePct !== null ? `${winRatePct}%` : '—';
+  const winRateColor =
+    winRatePct === null
+      ? colors.textSecondary
+      : winRatePct >= 50
+        ? colors.success
         : colors.warning;
 
+  const curRating = profile?.rating ?? 1000;
+  const curTier = getDivisionProgress(curRating).tier;
+  const displayTier = showAdminUI && previewTier ? previewTier : curTier;
+  const resolvedArena = resolveArenaTheme(
+    displayTier,
+    previewTier ? null : profile?.equipped_arena,
+    !unlocked && !previewTier
+  );
+  const activeArena = resolvedArena.theme;
+
   return (
-    <Screen scroll contentStyle={styles.content}>
+    <View style={[styles.flex, { backgroundColor: colors.bg }]}>
+      <ArenaStage arena={activeArena} bgColor={colors.bg} />
+      <Screen scroll style={styles.transparentScreen} contentStyle={styles.content}>
+
       {/* Top Player Bar */}
       <View style={styles.topBar}>
         <View style={styles.playerChip}>
@@ -369,78 +377,62 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      {/* Clash Royale-style Rank Arena Stage */}
-      {(() => {
-        const curRating = profile?.rating ?? 1000;
-        const curTier = getDivisionProgress(curRating).tier;
-        const displayTier = showAdminUI && previewTier ? previewTier : curTier;
-        const handleStepPreview = (delta: -1 | 1) => {
+      {/* Top Arena Plaque: Current Arena + Progress to Next Arena */}
+      <ArenaHeroCard
+        rating={curRating}
+        language={language}
+        equippedArena={profile?.equipped_arena}
+        isTraining={!unlocked}
+        previewTier={showAdminUI ? previewTier : null}
+        showAdminSwitcher={showAdminUI}
+        onStepPreview={(delta: -1 | 1) => {
           const idx = ARENA_ORDER.indexOf(displayTier);
           const nextIdx = (idx + delta + ARENA_ORDER.length) % ARENA_ORDER.length;
           const nextTier = ARENA_ORDER[nextIdx];
           setPreviewTier(nextTier === curTier ? null : nextTier);
-        };
-        return (
-            <ArenaHeroCard
-            rating={curRating}
-            language={language}
-            equippedArena={profile?.equipped_arena}
-            isTraining={!unlocked}
-            previewTier={showAdminUI ? previewTier : null}
-            showAdminSwitcher={showAdminUI}
-            onStepPreview={handleStepPreview}
-            onPress={() => setRanksOpen(true)}
-          />
-        );
-      })()}
+        }}
+        onPress={() => setRanksOpen(true)}
+      />
 
-      {/* Upper-Middle Cards: Daily Rush & Play with Friends */}
+      {/* Side-by-side Quick Cards: Daily Rush & Play with Friends */}
       <View style={styles.upperCards}>
-        <Pressable
-          onPress={() => router.push('/daily')}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <Card accentColor={colors.electricBlue} style={styles.dailyCard}>
-            <View style={styles.dailyRow}>
-              <View style={[styles.tileIcon, { backgroundColor: colors.accentSoft }]}>
-                <Ionicons name="flame" size={22} color={colors.electricBlue} />
+        <View style={styles.quickCardsRow}>
+          <Pressable
+            onPress={() => router.push('/daily')}
+            style={({ pressed }) => [styles.quickCardPress, pressed && styles.pressed]}
+          >
+            <Card accentColor={colors.electricBlue} style={styles.quickCard}>
+              <View style={[styles.quickIcon, { backgroundColor: colors.accentSoft }]}>
+                <Ionicons name="flame" size={20} color={colors.electricBlue} />
               </View>
-              <View style={[styles.flex, { minWidth: 0 }]}>
-                <Text allowFontScaling style={styles.dailyTitle}>
-                  {t('home.dailyChallenge')}
-                </Text>
-                <Text allowFontScaling style={styles.dailySub}>
-                  {t('home.dailyChallengeSub')}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.electricBlue} />
-            </View>
-          </Card>
-        </Pressable>
+              <Text allowFontScaling numberOfLines={1} style={styles.quickTitle}>
+                {t('home.dailyChallenge')}
+              </Text>
+              <Text allowFontScaling numberOfLines={1} style={styles.quickSub}>
+                {language === 'ru' ? '1 задание в день' : '1 quest daily'}
+              </Text>
+            </Card>
+          </Pressable>
 
-        <Pressable
-          onPress={() => setFriendsModalOpen(true)}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <Card style={styles.friendsCard}>
-            <View style={styles.dailyRow}>
-              <View style={[styles.tileIcon, { backgroundColor: 'rgba(79,124,255,0.2)' }]}>
-                <Ionicons name="people" size={22} color={colors.electricBlue} />
+          <Pressable
+            onPress={() => setFriendsModalOpen(true)}
+            style={({ pressed }) => [styles.quickCardPress, pressed && styles.pressed]}
+          >
+            <Card style={styles.quickCard}>
+              <View style={[styles.quickIcon, { backgroundColor: 'rgba(79,124,255,0.18)' }]}>
+                <Ionicons name="people" size={20} color={colors.electricBlue} />
               </View>
-              <View style={[styles.flex, { minWidth: 0 }]}>
-                <Text allowFontScaling style={styles.dailyTitle}>
-                  {t('home.playWithFriends')}
-                </Text>
-                <Text allowFontScaling style={styles.dailySub}>
-                  {t('home.createLobby')} · {t('home.joinByCode')}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
-            </View>
-          </Card>
-        </Pressable>
+              <Text allowFontScaling numberOfLines={1} style={styles.quickTitle}>
+                {t('home.playWithFriends')}
+              </Text>
+              <Text allowFontScaling numberOfLines={1} style={styles.quickSub}>
+                {language === 'ru' ? 'Лобби · Код' : 'Lobby · Code'}
+              </Text>
+            </Card>
+          </Pressable>
+        </View>
 
-        {/* Compact Stats Strip */}
+        {/* Compact Stats Strip: Wins | Streak | Win Rate */}
         <View style={styles.statsRow}>
           <Card style={styles.statBox}>
             <Text allowFontScaling style={styles.statValue}>
@@ -462,30 +454,20 @@ export default function HomeScreen() {
             <Text
               allowFontScaling
               numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[styles.statValue, { color: lastResultColor, fontSize: 16 }]}
+              style={[styles.statValue, { color: winRateColor }]}
             >
-              {lastResultLabel}
+              {winRateLabel}
             </Text>
             <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
-              {t('home.lastResult')}
+              {language === 'ru' ? 'ПОБЕДЫ %' : 'WIN RATE'}
             </Text>
           </Card>
         </View>
       </View>
 
-      {/* Lower-Middle Thumb Zone: Mode chips + Arena-contoured PLAY NOW + Categories */}
+      {/* Lower-Middle Thumb Zone over the subtle full-tab ArenaStage */}
       <View style={styles.thumbZone}>
         {(() => {
-          const curTier = getDivisionProgress(profile?.rating ?? 1000).tier;
-          const displayTier = showAdminUI && previewTier ? previewTier : curTier;
-          const resolved = resolveArenaTheme(
-            displayTier,
-            previewTier ? null : profile?.equipped_arena,
-            !unlocked && !previewTier
-          );
-          const activeArena = resolved.theme;
-
           const handleFirstBotMatch = async () => {
             if (startingFirstBot) return;
             setStartingFirstBot(true);
@@ -499,15 +481,9 @@ export default function HomeScreen() {
           };
 
           return (
-            <View style={styles.arenaStageWrap}>
-              <ArenaStage arena={activeArena} />
-
-              <Text allowFontScaling style={[styles.heroKicker, { color: activeArena.accent }]}>
-                {APP_NAME} · {activeArena.icon}{' '}
-                {(language === 'ru' ? activeArena.nameRu : activeArena.nameEn).toUpperCase()}
-              </Text>
+            <>
               {!unlocked ? (
-                <Text allowFontScaling style={{ color: colors.textSecondary, fontSize: 12, textAlign: 'center', marginBottom: 4 }}>
+                <Text allowFontScaling style={styles.unlockHint}>
                   {language === 'ru'
                     ? 'Сыграй 1 быстрый матч с ботом, чтобы открыть Магазин, Ранги и Клубы!'
                     : 'Play 1 quick match vs bot to unlock Shop, Ranks & Clubs!'}
@@ -567,103 +543,135 @@ export default function HomeScreen() {
                   borderBottomWidth: 5,
                   borderColor: activeArena.accent,
                   shadowColor: activeArena.accent,
-                  shadowOpacity: 0.7,
+                  shadowOpacity: 0.45,
                   shadowRadius: 14,
-                  shadowOffset: { width: 0, height: 0 },
+                  shadowOffset: { width: 0, height: 4 },
                 }}
               />
-            </View>
+            </>
           );
         })()}
 
         <View style={styles.catToggleWrap}>
           <Pressable
-            onPress={() => setCategoriesOpen((v) => !v)}
+            onPress={() => setCategoriesOpen(true)}
             style={({ pressed }) => [
               styles.catToggleChip,
-              categoriesOpen && styles.catToggleChipOpen,
               pressed && styles.pressed,
             ]}
           >
-            <Ionicons
-              name="home-outline"
-              size={14}
-              color={categoriesOpen ? colors.neonLime : colors.textSecondary}
-            />
+            <Ionicons name="options-outline" size={14} color={colors.neonLime} />
             <Text allowFontScaling style={styles.catToggleText}>
               {language === 'ru'
                 ? `Категории (${selectedCats.length}/${ALL_CATEGORIES.length})`
                 : `Categories (${selectedCats.length}/${ALL_CATEGORIES.length})`}
             </Text>
-            <Ionicons
-              name={categoriesOpen ? 'chevron-up' : 'chevron-down'}
-              size={14}
-              color={colors.textSecondary}
-            />
+            <Ionicons name="chevron-up" size={14} color={colors.textSecondary} />
           </Pressable>
         </View>
-
-        {categoriesOpen ? (
-          <Card style={styles.homeCatCard}>
-            <View style={styles.catHeaderRow}>
-              <Text allowFontScaling style={styles.sectionLabel}>
-                {language === 'ru' ? 'Где я сейчас' : 'Where am I?'}
-              </Text>
-              <Pressable
-                onPress={() => setSelectedCats([...ALL_CATEGORIES])}
-                style={styles.resetChip}
-              >
-                <Text allowFontScaling style={styles.resetChipText}>
-                  {t('lobby.categoriesReset')}
-                </Text>
-              </Pressable>
-            </View>
-            <View style={styles.presetRow}>
-              {LOCATION_PRESETS.map((preset) => {
-                const active = isPresetActive(preset.categories);
-                return (
-                  <Pressable
-                    key={preset.id}
-                    onPress={() => setSelectedCats([...preset.categories])}
-                    style={[styles.presetChip, active && styles.presetChipActive]}
-                  >
-                    <Text
-                      allowFontScaling={false}
-                      style={[styles.presetChipText, active && styles.presetChipTextActive]}
-                    >
-                      {language === 'ru' ? preset.labelRu : preset.labelEn}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <View style={styles.catGrid}>
-              {ALL_CATEGORIES.map((cat) => {
-                const active = selectedCats.includes(cat);
-                return (
-                  <Pressable
-                    key={cat}
-                    onPress={() => toggleCategory(cat)}
-                    style={[styles.catChip, active && styles.catChipActive]}
-                  >
-                    <CategoryArtwork category={cat} size={14} showFrame={false} />
-                    <Text
-                      allowFontScaling
-                      style={[styles.catChipText, active && styles.catChipTextActive]}
-                    >
-                      {t(`categories.${cat}`)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </Card>
-        ) : null}
 
         <Text allowFontScaling={false} style={styles.versionFooter}>
           {APP_NAME} · v{APP_VERSION}
         </Text>
       </View>
+
+      {/* Categories Selector Sheet (Presets + Rooms + Item Types) */}
+      <ModalSheet
+        visible={categoriesOpen}
+        onClose={() => setCategoriesOpen(false)}
+        title={language === 'ru' ? 'Выбор категорий' : 'Choose Categories'}
+      >
+        <View style={styles.catHeaderRow}>
+          <Text allowFontScaling style={styles.sectionLabel}>
+            {language === 'ru' ? 'Быстрые наборы (где ты сейчас)' : 'Quick Presets (Where are you?)'}
+          </Text>
+          <Pressable
+            onPress={() => setSelectedCats([...ALL_CATEGORIES])}
+            style={styles.resetChip}
+          >
+            <Text allowFontScaling style={styles.resetChipText}>
+              {t('lobby.categoriesReset')}
+            </Text>
+          </Pressable>
+        </View>
+        <View style={styles.presetRow}>
+          {LOCATION_PRESETS.map((preset) => {
+            const active = isPresetActive(preset.categories);
+            return (
+              <Pressable
+                key={preset.id}
+                onPress={() => setSelectedCats([...preset.categories])}
+                style={[styles.presetCard, active && styles.presetCardActive]}
+              >
+                <Text
+                  allowFontScaling={false}
+                  style={[styles.presetCardText, active && styles.presetCardTextActive]}
+                >
+                  {language === 'ru' ? preset.labelRu : preset.labelEn}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.joinDivider} />
+
+        <Text allowFontScaling style={styles.sectionLabel}>
+          {language === 'ru' ? 'Комнаты' : 'Rooms'}
+        </Text>
+        <View style={styles.catGrid}>
+          {ROOM_CATEGORIES.map((cat) => {
+            const active = selectedCats.includes(cat);
+            return (
+              <Pressable
+                key={cat}
+                onPress={() => toggleCategory(cat)}
+                style={[styles.catChip, active && styles.catChipActive]}
+              >
+                <CategoryArtwork category={cat} size={14} showFrame={false} />
+                <Text
+                  allowFontScaling
+                  style={[styles.catChipText, active && styles.catChipTextActive]}
+                >
+                  {t(`categories.${cat}`)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text allowFontScaling style={[styles.sectionLabel, { marginTop: spacing.xs }]}>
+          {language === 'ru' ? 'Вещи и зоны' : 'Items & Zones'}
+        </Text>
+        <View style={styles.catGrid}>
+          {ITEM_CATEGORIES.map((cat) => {
+            const active = selectedCats.includes(cat);
+            return (
+              <Pressable
+                key={cat}
+                onPress={() => toggleCategory(cat)}
+                style={[styles.catChip, active && styles.catChipActive]}
+              >
+                <CategoryArtwork category={cat} size={14} showFrame={false} />
+                <Text
+                  allowFontScaling
+                  style={[styles.catChipText, active && styles.catChipTextActive]}
+                >
+                  {t(`categories.${cat}`)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Button
+          title={language === 'ru' ? 'Готово' : 'Done'}
+          size="md"
+          onPress={() => setCategoriesOpen(false)}
+          style={{ marginTop: spacing.sm }}
+        />
+      </ModalSheet>
+
 
       {/* Mode Picker for Quick Match */}
       <ModePickerModal
@@ -832,7 +840,9 @@ export default function HomeScreen() {
         rating={profile?.rating ?? 1000}
       />
     </Screen>
+    </View>
   );
+
 }
 
 const makeStyles = (c: PaletteColors) => ({
@@ -970,23 +980,77 @@ const makeStyles = (c: PaletteColors) => ({
     flexDirection: 'row' as const,
     gap: spacing.sm,
   },
+  transparentScreen: {
+    backgroundColor: 'transparent' as const,
+  },
   upperCards: {
     gap: spacing.sm,
     marginTop: spacing.xs,
   },
-  friendsCard: {
-    padding: spacing.md,
-  },
-  arenaStageWrap: {
-    borderRadius: 16,
-    overflow: 'hidden' as const,
-    paddingTop: 56,
-    paddingBottom: 18,
-    paddingHorizontal: spacing.md,
+  quickCardsRow: {
+    flexDirection: 'row' as const,
     gap: spacing.sm,
-    alignItems: 'stretch' as const,
+  },
+  quickCardPress: {
+    flex: 1,
+    minWidth: 0,
+  },
+  quickCard: {
+    padding: spacing.md,
+    gap: 4,
+    alignItems: 'flex-start' as const,
+  },
+  quickIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    marginBottom: 2,
+  },
+  quickTitle: {
+    color: c.textPrimary,
+    fontSize: 13,
+    fontWeight: '900' as const,
+  },
+  quickSub: {
+    color: c.textSecondary,
+    fontSize: 11,
+    fontWeight: '600' as const,
+  },
+  unlockHint: {
+    color: c.textSecondary,
+    fontSize: 12,
+    textAlign: 'center' as const,
+    marginBottom: 4,
+  },
+  presetCard: {
+    flex: 1,
+    backgroundColor: c.surface,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: c.surfaceBorder,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  presetCardActive: {
+    borderColor: c.neonLime,
+    backgroundColor: c.primarySoft,
+  },
+  presetCardText: {
+    color: c.textSecondary,
+    fontSize: 12,
+    fontWeight: '800' as const,
+    textAlign: 'center' as const,
+  },
+  presetCardTextActive: {
+    color: c.neonLime,
+    fontWeight: '900' as const,
   },
   thumbZone: {
+
     marginTop: 'auto' as const,
     alignItems: 'stretch' as const,
     gap: spacing.sm,
