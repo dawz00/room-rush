@@ -33,8 +33,17 @@ import type { Category, Invite, MatchHistoryRow, Mode } from '@/lib/types';
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function HomeScreen() {
-  const { profile, user, language, unreadCount, showAdminUI, supabaseReady, t, refreshNotifications } =
-    useAuth();
+  const {
+    profile,
+    user,
+    language,
+    unreadCount,
+    showAdminUI,
+    cleanUiEnabled,
+    supabaseReady,
+    t,
+    refreshNotifications,
+  } = useAuth();
   const { showToast } = useToast();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
@@ -89,6 +98,36 @@ export default function HomeScreen() {
     trackEvent('play_now_mode_selected', { mode });
     router.push({ pathname: '/matchmaking', params: { mode } });
   };
+
+  const LOCATION_PRESETS: {
+    id: 'all' | 'room' | 'office';
+    labelEn: string;
+    labelRu: string;
+    categories: Category[];
+  }[] = [
+    {
+      id: 'all',
+      labelEn: '🏠 Home (All)',
+      labelRu: '🏠 Дома (всё)',
+      categories: [...ALL_CATEGORIES],
+    },
+    {
+      id: 'room',
+      labelEn: '🛏 My Room',
+      labelRu: '🛏 В комнате',
+      categories: ['bedroom', 'living_room', 'electronics', 'accessories'],
+    },
+    {
+      id: 'office',
+      labelEn: '💼 Office',
+      labelRu: '💼 Офис',
+      categories: ['office', 'electronics', 'accessories', 'storage'],
+    },
+  ];
+
+  const isPresetActive = (presetCats: Category[]) =>
+    presetCats.length === selectedCats.length &&
+    presetCats.every((c) => selectedCats.includes(c));
 
   const toggleCategory = (cat: Category) => {
     setSelectedCats((prev) => {
@@ -336,37 +375,39 @@ export default function HomeScreen() {
         </Pressable>
 
         {/* Compact Stats Strip */}
-        <View style={styles.statsRow}>
-          <Card style={styles.statBox}>
-            <Text allowFontScaling style={styles.statValue}>
-              {profile?.wins ?? 0}
-            </Text>
-            <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
-              {t('home.wins')}
-            </Text>
-          </Card>
-          <Card style={styles.statBox}>
-            <Text allowFontScaling style={[styles.statValue, { color: colors.warning }]}>
-              {profile?.current_streak ?? 0}
-            </Text>
-            <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
-              {t('home.streak')}
-            </Text>
-          </Card>
-          <Card style={styles.statBox}>
-            <Text
-              allowFontScaling
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[styles.statValue, { color: lastResultColor, fontSize: 16 }]}
-            >
-              {lastResultLabel}
-            </Text>
-            <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
-              {t('home.lastResult')}
-            </Text>
-          </Card>
-        </View>
+        {!cleanUiEnabled ? (
+          <View style={styles.statsRow}>
+            <Card style={styles.statBox}>
+              <Text allowFontScaling style={styles.statValue}>
+                {profile?.wins ?? 0}
+              </Text>
+              <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
+                {t('home.wins')}
+              </Text>
+            </Card>
+            <Card style={styles.statBox}>
+              <Text allowFontScaling style={[styles.statValue, { color: colors.warning }]}>
+                {profile?.current_streak ?? 0}
+              </Text>
+              <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
+                {t('home.streak')}
+              </Text>
+            </Card>
+            <Card style={styles.statBox}>
+              <Text
+                allowFontScaling
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.statValue, { color: lastResultColor, fontSize: 16 }]}
+              >
+                {lastResultLabel}
+              </Text>
+              <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
+                {t('home.lastResult')}
+              </Text>
+            </Card>
+          </View>
+        ) : null}
       </View>
 
       {/* Lower-Middle Thumb Zone: Mode chips + PLAY NOW + Categories */}
@@ -406,7 +447,11 @@ export default function HomeScreen() {
 
         <Button
           title={t('home.playNow')}
-          subtitle={`${t('home.playNowSub')} · ${t(`modes.${selectedMode}Short`)}`}
+          subtitle={
+            cleanUiEnabled
+              ? undefined
+              : `${t('home.playNowSub')} · ${t(`modes.${selectedMode}Short`)}`
+          }
           size="xl"
           onPress={() => handleStartMatchmaking(selectedMode)}
           leftIcon={<Ionicons name="flash" size={28} color={colors.inkOnLime} />}
@@ -444,7 +489,7 @@ export default function HomeScreen() {
           <Card style={styles.homeCatCard}>
             <View style={styles.catHeaderRow}>
               <Text allowFontScaling style={styles.sectionLabel}>
-                {language === 'ru' ? 'Комнаты у меня дома' : 'Rooms in my home'}
+                {language === 'ru' ? 'Где я сейчас' : 'Where am I?'}
               </Text>
               <Pressable
                 onPress={() => setSelectedCats([...ALL_CATEGORIES])}
@@ -454,6 +499,25 @@ export default function HomeScreen() {
                   {t('lobby.categoriesReset')}
                 </Text>
               </Pressable>
+            </View>
+            <View style={styles.presetRow}>
+              {LOCATION_PRESETS.map((preset) => {
+                const active = isPresetActive(preset.categories);
+                return (
+                  <Pressable
+                    key={preset.id}
+                    onPress={() => setSelectedCats([...preset.categories])}
+                    style={[styles.presetChip, active && styles.presetChipActive]}
+                  >
+                    <Text
+                      allowFontScaling={false}
+                      style={[styles.presetChipText, active && styles.presetChipTextActive]}
+                    >
+                      {language === 'ru' ? preset.labelRu : preset.labelEn}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
             <View style={styles.catGrid}>
               {ALL_CATEGORIES.map((cat) => {
@@ -578,6 +642,25 @@ export default function HomeScreen() {
         <Text allowFontScaling style={styles.catHint}>
           {t('lobby.categoriesHint')}
         </Text>
+        <View style={styles.presetRow}>
+          {LOCATION_PRESETS.map((preset) => {
+            const active = isPresetActive(preset.categories);
+            return (
+              <Pressable
+                key={preset.id}
+                onPress={() => setSelectedCats([...preset.categories])}
+                style={[styles.presetChip, active && styles.presetChipActive]}
+              >
+                <Text
+                  allowFontScaling={false}
+                  style={[styles.presetChipText, active && styles.presetChipTextActive]}
+                >
+                  {language === 'ru' ? preset.labelRu : preset.labelEn}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <View style={styles.catGrid}>
           {ALL_CATEGORIES.map((cat) => {
             const active = selectedCats.includes(cat);
@@ -991,6 +1074,31 @@ const makeStyles = (c: PaletteColors) => ({
   catHint: {
     color: c.textMuted,
     fontSize: 12,
+  },
+  presetRow: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: spacing.xs,
+  },
+  presetChip: {
+    backgroundColor: c.surface2,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+    borderColor: c.surfaceBorder,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  presetChipActive: {
+    borderColor: c.electricBlue,
+    backgroundColor: c.accentSoft,
+  },
+  presetChipText: {
+    color: c.textSecondary,
+    fontSize: 12,
+    fontWeight: '800' as const,
+  },
+  presetChipTextActive: {
+    color: c.electricBlue,
   },
   catGrid: {
     flexDirection: 'row' as const,

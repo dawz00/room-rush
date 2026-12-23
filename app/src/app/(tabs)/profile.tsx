@@ -58,7 +58,7 @@ import {
 type ProfileTab = 'stats' | 'badges' | 'history';
 
 export default function ProfileScreen() {
-  const { profile, user, language, showAdminUI, supabaseReady, refreshProfile, t } = useAuth();
+  const { profile, user, language, showAdminUI, cleanUiEnabled, supabaseReady, refreshProfile, t } = useAuth();
   const { showToast } = useToast();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
@@ -153,7 +153,7 @@ export default function ProfileScreen() {
       </View>
 
       {/* Hero Card */}
-      <Card style={styles.heroCard}>
+      <Card style={cleanUiEnabled ? { ...styles.heroCard, ...styles.heroCardClean } : styles.heroCard}>
         <Avatar
           avatarKey={profile?.avatar}
           size={82}
@@ -171,7 +171,7 @@ export default function ProfileScreen() {
           </Text>
           {showAdmin ? <AdminBadge onPress={() => router.push('/admin')} /> : null}
         </View>
-        {profile?.tags && profile.tags.length > 0 ? (
+        {!cleanUiEnabled && profile?.tags && profile.tags.length > 0 ? (
           <PlayerTags
             tags={profile.tags}
             maxTags={1}
@@ -190,14 +190,20 @@ export default function ProfileScreen() {
             size="lg"
             label={t(`divisions.${divProg.tier}`)}
           />
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+          {!cleanUiEnabled ? (
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+          ) : null}
         </Pressable>
         <Pressable onPress={() => setRanksOpen(true)} style={styles.progWrap}>
           <ProgressBar value={divProg.progress} color={divisionColors[divProg.tier]} height={8} />
         </Pressable>
         <Pressable
           onPress={() => setCustomizeOpen(true)}
-          style={({ pressed }) => [styles.customizePill, pressed && { opacity: 0.82 }]}
+          style={({ pressed }) => [
+            styles.customizePill,
+            cleanUiEnabled && styles.customizePillClean,
+            pressed && { opacity: 0.82 },
+          ]}
         >
           <Ionicons name="color-palette-outline" size={16} color={colors.neonLime} />
           <Text allowFontScaling={false} style={styles.customizePillText}>
@@ -627,6 +633,12 @@ const makeStyles = (c: PaletteColors) => ({
     alignItems: 'center' as const,
     gap: spacing.xs,
   },
+  heroCardClean: {
+    borderWidth: 0,
+    borderBottomWidth: 0,
+    backgroundColor: 'transparent',
+    paddingVertical: spacing.sm,
+  },
   displayName: {
     color: c.textPrimary,
     fontSize: 22,
@@ -672,6 +684,9 @@ const makeStyles = (c: PaletteColors) => ({
     paddingHorizontal: 16,
     paddingVertical: 8,
     marginTop: spacing.sm,
+  },
+  customizePillClean: {
+    borderBottomWidth: 1,
   },
   customizePillText: {
     color: c.neonLime,

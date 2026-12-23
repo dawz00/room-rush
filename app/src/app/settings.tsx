@@ -34,6 +34,8 @@ export default function SettingsScreen() {
     isAdmin,
     adminModeEnabled,
     setAdminModeEnabled,
+    cleanUiEnabled,
+    setCleanUiEnabled,
     supabaseReady,
     t,
     setLanguageLocal,
@@ -219,6 +221,30 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </View>
         </Pressable>
+      </Card>
+
+      <Card accentColor={cleanUiEnabled ? colors.electricBlue : undefined} style={styles.card}>
+        <Text allowFontScaling style={styles.sectionLabel}>
+          {language === 'ru' ? 'ЭКСПЕРИМЕНТ' : 'EXPERIMENTAL'}
+        </Text>
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1, minWidth: 0, paddingRight: spacing.sm, gap: 2 }}>
+            <Text allowFontScaling style={styles.switchLabel}>
+              {language === 'ru' ? 'Чистый интерфейс (тест)' : 'Clean UI (beta)'}
+            </Text>
+            <Text allowFontScaling style={styles.hint}>
+              {language === 'ru'
+                ? 'Убирает лишние подписи и карточки — можно переключаться и сравнивать со старым видом.'
+                : 'Hides extra hints & secondary clutter so you can compare old vs streamlined UI.'}
+            </Text>
+          </View>
+          <Switch
+            value={cleanUiEnabled}
+            onValueChange={(v) => void setCleanUiEnabled(v)}
+            trackColor={{ false: colors.surface2, true: colors.electricBlue }}
+            thumbColor={colors.white}
+          />
+        </View>
       </Card>
 
       {Platform.OS === 'web' ? (

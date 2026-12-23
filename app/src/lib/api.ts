@@ -16,6 +16,7 @@ import type {
   DailyQuest,
   Friend,
   FriendRequest,
+  HeadToHead,
   Invite,
   ItemStat,
   Language,
@@ -278,6 +279,9 @@ export const getMatchHistory = (userId: string, offset = 0, limit = 20) =>
     p_offset: offset,
     p_limit: limit,
   });
+
+export const getHeadToHead = (opponentId: string) =>
+  callRpc<HeadToHead>('get_head_to_head', { p_opponent_id: opponentId });
 
 export const getNotifications = (limit = 40) =>
   callRpc<AppNotification[]>('get_notifications', { p_limit: limit });

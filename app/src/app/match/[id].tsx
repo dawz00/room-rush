@@ -15,6 +15,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { PhotoFinishCard } from '@/components/PhotoFinishCard';
 import {
   Avatar,
   Button,
@@ -61,7 +62,7 @@ interface CapturedPhoto {
 
 export default function MatchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user, language, showAdminUI, t } = useAuth();
+  const { user, language, showAdminUI, cleanUiEnabled, t } = useAuth();
   const { showToast } = useToast();
   const { colors, teamColors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
@@ -276,6 +277,13 @@ export default function MatchScreen() {
   const huntRemaining = Math.max(0, (roundDeadlineMs - nowMs) / 1000);
   const totalSeconds = state.round_seconds || GAME_CONFIG.roundSeconds;
   const isOvertime = (currentRound?.round_number ?? 0) > GAME_CONFIG.maxRegularRounds;
+  const teamsAtMatchPoint = new Set(
+    state.players
+      .filter((p) => p.score === state.target_score - 1)
+      .map((p) => p.team)
+  );
+  const isMatchPoint =
+    (currentRound?.round_number ?? 0) >= 6 || teamsAtMatchPoint.size >= 2;
 
   const myState = myResult?.state ?? 'searching';
   const attemptsUsed = myResult?.attempts ?? 0;
@@ -850,6 +858,11 @@ export default function MatchScreen() {
               );
             })}
           </View>
+          <PhotoFinishCard
+            round={currentRound}
+            language={language}
+            accentColor={overlayColor}
+          />
           <Text allowFontScaling style={styles.nextRound}>
             {t('match.nextRoundIn', { sec: formatSeconds(nextIn) })}
           </Text>
@@ -871,6 +884,13 @@ export default function MatchScreen() {
               ? t('match.overtime', { num: currentRound.round_number - GAME_CONFIG.maxRegularRounds })
               : t('match.roundOf', { num: currentRound.round_number })}
           </Text>
+          {isMatchPoint ? (
+            <View style={styles.matchPointBadge}>
+              <Text allowFontScaling={false} style={styles.matchPointBadgeText}>
+                {language === 'ru' ? '🔥 РЕШАЮЩИЙ РАУНД' : '🔥 MATCH POINT · x2'}
+              </Text>
+            </View>
+          ) : null}
           {roundWinStreak >= 2 ? (
             <View style={styles.streakBadge}>
               <Text allowFontScaling={false} style={styles.streakBadgeText}>
@@ -1014,9 +1034,11 @@ export default function MatchScreen() {
           onPress={() => void handleSkip()}
         />
 
-        <Text allowFontScaling style={styles.privacyHint}>
-          {t('match.privacyHint')}
-        </Text>
+        {!cleanUiEnabled ? (
+          <Text allowFontScaling style={styles.privacyHint}>
+            {t('match.privacyHint')}
+          </Text>
+        ) : null}
       </View>
     </Screen>
   );
@@ -1108,6 +1130,8 @@ const makeStyles = (c: PaletteColors) => ({
   roundRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
+    flexShrink: 1,
     gap: spacing.sm,
   },
   roundBadge: {
@@ -1115,6 +1139,20 @@ const makeStyles = (c: PaletteColors) => ({
     fontSize: 13,
     fontWeight: '900' as const,
     letterSpacing: 1.5,
+  },
+  matchPointBadge: {
+    backgroundColor: 'rgba(242,181,90,0.2)',
+    borderWidth: 1,
+    borderColor: c.warning,
+    borderRadius: radius.full,
+    paddingHorizontal: 9,
+    paddingVertical: 2,
+  },
+  matchPointBadgeText: {
+    color: c.warning,
+    fontSize: 10,
+    fontWeight: '900' as const,
+    letterSpacing: 0.6,
   },
   streakBadge: {
     backgroundColor: c.accentSoft,

@@ -437,3 +437,10 @@ export interface CosmeticItem {
   owned: boolean;
   equipped: boolean;
 }
+
+export interface HeadToHead {
+  total: number;
+  my_wins: number;
+  opp_wins: number;
+  draws: number;
+}

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { PhotoFinishCard } from '@/components/PhotoFinishCard';
 import { ReportModal } from '@/components/ReportModal';
 import {
   Avatar,
@@ -13,6 +14,7 @@ import {
 import { localizeItemName } from '@/i18n';
 import {
   getFriendlyError,
+  getHeadToHead,
   getMatchState,
   rematch,
   sendFriendRequest,
@@ -22,7 +24,7 @@ import { useAuth } from '@/lib/authContext';
 import { playSound } from '@/lib/feedback';
 import { formatDuration, formatElapsedMs, formatRatingDelta } from '@/lib/gameRules';
 import { useMatchRealtime } from '@/lib/realtime';
-import type { MatchState, ReactionCode } from '@/lib/types';
+import type { HeadToHead, MatchState, ReactionCode } from '@/lib/types';
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 const REACTIONS: ReactionCode[] = [
@@ -46,6 +48,7 @@ export default function ResultScreen() {
   const [sentFriends, setSentFriends] = useState<Record<string, boolean>>({});
   const [sentReaction, setSentReaction] = useState<ReactionCode | null>(null);
   const [reportTarget, setReportTarget] = useState<{ id: string; username: string } | null>(null);
+  const [h2h, setH2h] = useState<HeadToHead | null>(null);
 
   const loadState = useCallback(async () => {
     if (!id) return;
@@ -63,6 +66,23 @@ export default function ResultScreen() {
     }, 0);
     return () => clearTimeout(tId);
   }, [loadState]);
+
+  useEffect(() => {
+    if (!state || state.mode !== '1v1') return;
+    const opp = state.players.find((p) => !p.is_me && p.user_id !== user?.id);
+    if (!opp?.user_id || opp.is_bot) return;
+    let active = true;
+    getHeadToHead(opp.user_id)
+      .then((res) => {
+        if (active) setH2h(res);
+      })
+      .catch(() => {
+        if (active) setH2h(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [state, user?.id]);
 
   useEffect(() => {
     if (!state || victoryPlayedRef.current) return;
@@ -250,30 +270,46 @@ export default function ResultScreen() {
         <Text allowFontScaling style={styles.sectionLabel}>
           {t('result.rounds')}
         </Text>
-        {state.rounds.map((r) => (
-          <View key={r.id} style={styles.roundRow}>
-            <Text allowFontScaling style={styles.roundNum}>
-              {t('result.roundNum', { num: r.round_number })}
-            </Text>
-            <Text style={styles.roundEmoji}>{r.item?.icon ?? '•'}</Text>
-            <View style={styles.flex}>
-              <Text allowFontScaling numberOfLines={1} style={styles.roundItem}>
-                {r.item ? localizeItemName(r.item, language) : '—'}
+        {state.rounds.map((r) => {
+          const roundWon =
+            r.winner_team !== null && state.my_team !== null && r.winner_team === state.my_team;
+          const pfAccent =
+            r.is_draw || r.winner_team === null
+              ? colors.warning
+              : roundWon
+                ? colors.neonLime
+                : colors.error;
+          return (
+            <View key={r.id} style={styles.roundRow}>
+              <Text allowFontScaling style={styles.roundNum}>
+                {t('result.roundNum', { num: r.round_number })}
               </Text>
-              <View style={styles.timesRow}>
-                {r.results.map((res) => {
-                  const p = state.players.find((pl) => pl.user_id === res.user_id);
-                  return (
-                    <Text key={res.user_id} allowFontScaling style={styles.timeCell}>
-                      {p?.is_me ? t('common.you') : `@${p?.username ?? '?'}`}:{' '}
-                      {res.state === 'found' ? formatElapsedMs(res.effective_ms) : '—'}
-                    </Text>
-                  );
-                })}
+              <Text style={styles.roundEmoji}>{r.item?.icon ?? '•'}</Text>
+              <View style={styles.flex}>
+                <Text allowFontScaling numberOfLines={1} style={styles.roundItem}>
+                  {r.item ? localizeItemName(r.item, language) : '—'}
+                </Text>
+                <View style={styles.timesRow}>
+                  {r.results.map((res) => {
+                    const p = state.players.find((pl) => pl.user_id === res.user_id);
+                    return (
+                      <Text key={res.user_id} allowFontScaling style={styles.timeCell}>
+                        {p?.is_me ? t('common.you') : `@${p?.username ?? '?'}`}:{' '}
+                        {res.state === 'found' ? formatElapsedMs(res.effective_ms) : '—'}
+                      </Text>
+                    );
+                  })}
+                </View>
+                <PhotoFinishCard
+                  round={r}
+                  language={language}
+                  accentColor={pfAccent}
+                  compact
+                />
               </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
       </Card>
 
       {/* Opponents: Add Friend / Report */}
@@ -309,6 +345,58 @@ export default function ResultScreen() {
               </View>
             ) : null
           )}
+        </Card>
+      ) : null}
+
+      {/* Head-to-Head Rivalry Card (1v1 real human opponent) */}
+      {state.mode === '1v1' &&
+      opponents.length === 1 &&
+      opponents[0].user_id &&
+      !opponents[0].is_bot &&
+      h2h &&
+      h2h.total > 0 ? (
+        <Card style={styles.h2hCard}>
+          <Text allowFontScaling style={styles.sectionLabel}>
+            {language === 'ru' ? 'ЛИЧНЫЕ ВСТРЕЧИ' : 'HEAD-TO-HEAD'}
+          </Text>
+          <View style={styles.h2hScoreRow}>
+            <Text allowFontScaling={false} style={[styles.h2hText, { color: colors.neonLime }]}>
+              {language === 'ru' ? 'ВЫ' : 'YOU'} {h2h.my_wins}
+            </Text>
+            <Text allowFontScaling={false} style={styles.h2hDash}>
+              –
+            </Text>
+            <Text allowFontScaling={false} style={[styles.h2hText, { color: colors.electricBlue }]}>
+              {h2h.opp_wins} @{opponents[0].username}
+            </Text>
+          </View>
+          <View style={styles.h2hBarTrack}>
+            {(() => {
+              const decisive = h2h.my_wins + h2h.opp_wins;
+              const myShare = decisive > 0 ? Math.round((h2h.my_wins / decisive) * 100) : 50;
+              return (
+                <>
+                  <View
+                    style={[
+                      styles.h2hBarSeg,
+                      { width: `${myShare}%`, backgroundColor: colors.neonLime },
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.h2hBarSeg,
+                      { width: `${100 - myShare}%`, backgroundColor: colors.electricBlue },
+                    ]}
+                  />
+                </>
+              );
+            })()}
+          </View>
+          {h2h.draws > 0 ? (
+            <Text allowFontScaling={false} style={styles.h2hDraws}>
+              {language === 'ru' ? `Ничьих: ${h2h.draws}` : `Draws: ${h2h.draws}`}
+            </Text>
+          ) : null}
         </Card>
       ) : null}
 
@@ -495,6 +583,43 @@ const makeStyles = (c: PaletteColors) => ({
     color: c.error,
     fontSize: 12,
     fontWeight: '800' as const,
+  },
+  h2hCard: {
+    gap: spacing.sm,
+    alignItems: 'center' as const,
+  },
+  h2hScoreRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    flexWrap: 'wrap' as const,
+    gap: spacing.sm,
+  },
+  h2hText: {
+    fontSize: 15,
+    fontWeight: '900' as const,
+    letterSpacing: 0.4,
+  },
+  h2hDash: {
+    color: c.textMuted,
+    fontSize: 15,
+    fontWeight: '900' as const,
+  },
+  h2hBarTrack: {
+    width: '100%' as const,
+    height: 8,
+    borderRadius: radius.full,
+    backgroundColor: c.surface2,
+    flexDirection: 'row' as const,
+    overflow: 'hidden' as const,
+  },
+  h2hBarSeg: {
+    height: '100%' as const,
+  },
+  h2hDraws: {
+    color: c.textMuted,
+    fontSize: 11,
+    fontWeight: '700' as const,
   },
   actions: {
     gap: spacing.sm,
