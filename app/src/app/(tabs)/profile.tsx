@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { RanksModal } from '@/components/RanksModal';
 import { RatingChart } from '@/components/RatingChart';
@@ -29,6 +29,7 @@ import {
   updateProfile,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
+import { getCached, hydrateCache, setCached } from '@/lib/cache';
 import { playSound, triggerHaptic } from '@/lib/feedback';
 import {
   computeWinRate,
@@ -57,6 +58,11 @@ import {
 
 type ProfileTab = 'stats' | 'badges' | 'history';
 
+interface ProfileFullCache {
+  stats: PlayerStats | null;
+  achievements: Achievement[];
+}
+
 export default function ProfileScreen() {
   const { profile, user, language, showAdminUI, cleanUiEnabled, supabaseReady, refreshProfile, t } = useAuth();
   const { showToast } = useToast();
@@ -64,14 +70,51 @@ export default function ProfileScreen() {
   const styles = useThemedStyles(makeStyles);
   const { shape: avatarShape, bgColor: avatarBgColor, setShape: setAvatarShape, setBgColor: setAvatarBgColor } = useAvatarStyle();
   const [activeTab, setActiveTab] = useState<ProfileTab>('stats');
-  const [stats, setStats] = useState<PlayerStats | null>(null);
-  const [achievements, setAchievements] = useState<Achievement[]>([]);
-  const [history, setHistory] = useState<RatingPoint[]>([]);
-  const [categories, setCategories] = useState<CategoryStat[]>([]);
-  const [matches, setMatches] = useState<MatchHistoryRow[]>([]);
+  const initialFull = getCached<ProfileFullCache>('profile:full');
+  const [stats, setStats] = useState<PlayerStats | null>(() => initialFull?.stats ?? null);
+  const [achievements, setAchievements] = useState<Achievement[]>(() => initialFull?.achievements ?? []);
+  const [history, setHistory] = useState<RatingPoint[]>(() => getCached<RatingPoint[]>('profile:rating') ?? []);
+  const [categories, setCategories] = useState<CategoryStat[]>(() => getCached<CategoryStat[]>('profile:cats') ?? []);
+  const [matches, setMatches] = useState<MatchHistoryRow[]>(() => getCached<MatchHistoryRow[]>('profile:hist') ?? []);
   const [ranksOpen, setRanksOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [savingAvatar, setSavingAvatar] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (getCached<ProfileFullCache>('profile:full') === null) {
+      void hydrateCache<ProfileFullCache>('profile:full').then((hydrated) => {
+        if (!cancelled && hydrated) {
+          setStats((prev) => prev ?? hydrated.stats ?? null);
+          setAchievements((prev) => (prev.length === 0 ? hydrated.achievements ?? [] : prev));
+        }
+      });
+    }
+    if (getCached<RatingPoint[]>('profile:rating') === null) {
+      void hydrateCache<RatingPoint[]>('profile:rating').then((hydrated) => {
+        if (!cancelled && hydrated) {
+          setHistory((prev) => (prev.length === 0 ? hydrated : prev));
+        }
+      });
+    }
+    if (getCached<CategoryStat[]>('profile:cats') === null) {
+      void hydrateCache<CategoryStat[]>('profile:cats').then((hydrated) => {
+        if (!cancelled && hydrated) {
+          setCategories((prev) => (prev.length === 0 ? hydrated : prev));
+        }
+      });
+    }
+    if (getCached<MatchHistoryRow[]>('profile:hist') === null) {
+      void hydrateCache<MatchHistoryRow[]>('profile:hist').then((hydrated) => {
+        if (!cancelled && hydrated) {
+          setMatches((prev) => (prev.length === 0 ? hydrated : prev));
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const ownedAvatarDefs = useMemo(() => {
     const starterKeys = new Set(STARTER_AVATARS.map((a) => a.key));
@@ -107,12 +150,23 @@ export default function ProfileScreen() {
         getMatchHistory(user.id, 0, 15).catch(() => []),
       ]);
       if (pp) {
-        setStats(pp.stats);
-        setAchievements(pp.achievements ?? []);
+        const full: ProfileFullCache = {
+          stats: pp.stats,
+          achievements: pp.achievements ?? [],
+        };
+        setStats(full.stats);
+        setAchievements(full.achievements);
+        setCached('profile:full', full);
       }
-      setHistory(rh ?? []);
-      setCategories(cs ?? []);
-      setMatches(mh ?? []);
+      const safeRh = rh ?? [];
+      const safeCs = cs ?? [];
+      const safeMh = mh ?? [];
+      setHistory(safeRh);
+      setCategories(safeCs);
+      setMatches(safeMh);
+      setCached('profile:rating', safeRh);
+      setCached('profile:cats', safeCs);
+      setCached('profile:hist', safeMh);
     } catch {
       // keep existing state
     }
@@ -587,7 +641,7 @@ const makeStyles = (c: PaletteColors) => ({
     paddingTop: spacing.sm,
     gap: spacing.md,
   },
-  flex: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
   header: {
     flexDirection: 'row' as const,
     justifyContent: 'space-between' as const,

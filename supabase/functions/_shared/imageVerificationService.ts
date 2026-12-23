@@ -259,7 +259,8 @@ async function verifyWithGemini(req: VerificationRequest, apiKey: string): Promi
       generationConfig: {
         temperature: 0,
         response_mime_type: 'application/json',
-        maxOutputTokens: 200,
+        maxOutputTokens: 120,
+        ...(model.includes('2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     }),
   });

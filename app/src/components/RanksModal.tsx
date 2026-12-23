@@ -112,6 +112,7 @@ export function RanksModal({ visible, onClose, rating }: RanksModalProps) {
                 />
                 <Text
                   allowFontScaling={false}
+                  numberOfLines={1}
                   style={[
                     styles.rangeText,
                     isCurrent && { color: colors.textPrimary },
@@ -131,6 +132,7 @@ export function RanksModal({ visible, onClose, rating }: RanksModalProps) {
                 >
                   <Text
                     allowFontScaling={false}
+                    numberOfLines={1}
                     style={[
                       styles.rewardText,
                       isUnlocked ? { color: colors.textPrimary } : styles.rewardTextLocked,
@@ -141,7 +143,7 @@ export function RanksModal({ visible, onClose, rating }: RanksModalProps) {
                 </View>
                 {isCurrent ? (
                   <View style={[styles.youPill, { backgroundColor: color }]}>
-                    <Text allowFontScaling={false} style={styles.youText}>
+                    <Text allowFontScaling={false} numberOfLines={1} style={styles.youText}>
                       {language === 'ru' ? 'ВЫ' : 'YOU'}
                     </Text>
                   </View>
@@ -193,9 +195,9 @@ const makeStyles = (c: PaletteColors) => ({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: c.surfaceBorder,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: 8,
     paddingVertical: 10,
-    gap: spacing.xs,
+    gap: 6,
   },
   tierRowLocked: {
     opacity: 0.72,
@@ -203,26 +205,28 @@ const makeStyles = (c: PaletteColors) => ({
   tierLeft: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: spacing.xs,
-    flexShrink: 1,
+    gap: 6,
+    flex: 1,
     minWidth: 0,
   },
   tierRight: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 5,
+    gap: 4,
     flexShrink: 0,
   },
   rangeText: {
     color: c.textSecondary,
     fontSize: 11,
     fontWeight: '800' as const,
+    flexShrink: 0,
   },
   rewardPill: {
     borderRadius: radius.full,
     borderWidth: 1,
-    paddingHorizontal: 8,
+    paddingHorizontal: 7,
     paddingVertical: 3,
+    flexShrink: 0,
   },
   rewardPillLocked: {
     backgroundColor: c.surface,
@@ -237,8 +241,9 @@ const makeStyles = (c: PaletteColors) => ({
   },
   youPill: {
     borderRadius: radius.full,
-    paddingHorizontal: 7,
+    paddingHorizontal: 6,
     paddingVertical: 2,
+    flexShrink: 0,
   },
   youText: {
     color: '#0D1520',

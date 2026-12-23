@@ -18,6 +18,7 @@ import {
   getShopItems,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
+import { getCached, hydrateCache, setCached } from '@/lib/cache';
 import { playSound, triggerHaptic } from '@/lib/feedback';
 import type { CosmeticItem, DailyGiftStatus } from '@/lib/types';
 import { AVATAR_MAP, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
@@ -102,10 +103,12 @@ export default function ShopTabScreen() {
   const styles = useThemedStyles(makeStyles);
 
   const [slot, setSlot] = useState<ShopSlot>('avatar');
-  const [items, setItems] = useState<CosmeticItem[]>([]);
-  const [gift, setGift] = useState<DailyGiftStatus>({ claimed: true, reward_coins: 25 });
+  const [items, setItems] = useState<CosmeticItem[]>(() => getCached<CosmeticItem[]>('shop:items') ?? []);
+  const [gift, setGift] = useState<DailyGiftStatus>(
+    () => getCached<DailyGiftStatus>('shop:gift') ?? { claimed: true, reward_coins: 25 }
+  );
   const [claimingGift, setClaimingGift] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => getCached<CosmeticItem[]>('shop:items') === null);
   const [busyCode, setBusyCode] = useState<string | null>(null);
 
   const pulse = useSharedValue(1);
@@ -128,6 +131,28 @@ export default function ShopTabScreen() {
     transform: [{ scale: pulse.value }],
   }));
 
+  useEffect(() => {
+    let cancelled = false;
+    if (getCached<CosmeticItem[]>('shop:items') === null) {
+      void hydrateCache<CosmeticItem[]>('shop:items').then((hydrated) => {
+        if (!cancelled && hydrated !== null) {
+          setItems((prev) => (prev.length === 0 ? hydrated : prev));
+          setLoading(false);
+        }
+      });
+    }
+    if (getCached<DailyGiftStatus>('shop:gift') === null) {
+      void hydrateCache<DailyGiftStatus>('shop:gift').then((hydrated) => {
+        if (!cancelled && hydrated !== null) {
+          setGift(hydrated);
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const loadShop = useCallback(async () => {
     if (!supabaseReady) {
       setLoading(false);
@@ -138,12 +163,17 @@ export default function ShopTabScreen() {
         getShopItems(),
         getDailyGiftStatus().catch(() => null),
       ]);
-      setItems(list ?? []);
+      const safeItems = list ?? [];
+      setItems(safeItems);
+      setCached('shop:items', safeItems);
       if (giftStatus) {
         setGift(giftStatus);
+        setCached('shop:gift', giftStatus);
       }
     } catch (err) {
-      showToast(getFriendlyError(err, language), 'error');
+      if (getCached<CosmeticItem[]>('shop:items') === null) {
+        showToast(getFriendlyError(err, language), 'error');
+      }
     } finally {
       setLoading(false);
     }
@@ -296,6 +326,7 @@ export default function ShopTabScreen() {
           >
             <Text
               allowFontScaling={false}
+              numberOfLines={1}
               style={[styles.rarityPillText, { color: rarityMeta.color }]}
             >
               {language === 'ru' ? rarityMeta.labelRu : rarityMeta.labelEn}
@@ -476,6 +507,7 @@ export default function ShopTabScreen() {
                 disabled={gift.claimed}
                 loading={claimingGift}
                 onPress={() => void handleClaimGift()}
+                style={styles.giftBtn}
               />
             </Card>
           </Animated.View>
@@ -523,7 +555,7 @@ export default function ShopTabScreen() {
           </Pressable>
         ) : null}
 
-        {loading ? (
+        {loading && items.length === 0 ? (
           <LoadingState label={language === 'ru' ? 'Загрузка...' : 'Loading...'} />
         ) : visibleItems.length === 0 ? (
           <EmptyState
@@ -651,6 +683,9 @@ const makeStyles = (c: PaletteColors) => ({
     color: c.textSecondary,
     fontSize: 11,
   },
+  giftBtn: {
+    flexShrink: 0,
+  },
   spotlightWrap: {
     marginBottom: 2,
   },
@@ -686,6 +721,7 @@ const makeStyles = (c: PaletteColors) => ({
     color: c.textPrimary,
     fontSize: 14,
     fontWeight: '900' as const,
+    flexShrink: 1,
   },
   spotlightPricePill: {
     backgroundColor: 'rgba(235, 183, 59, 0.16)',
@@ -694,6 +730,7 @@ const makeStyles = (c: PaletteColors) => ({
     borderRadius: radius.full,
     paddingHorizontal: 10,
     paddingVertical: 4,
+    flexShrink: 0,
   },
   spotlightPriceText: {
     color: '#EBB73B',
@@ -713,6 +750,7 @@ const makeStyles = (c: PaletteColors) => ({
   },
   gridCard: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
     padding: spacing.md,
@@ -734,12 +772,15 @@ const makeStyles = (c: PaletteColors) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 5,
+    flexShrink: 0,
   },
   rarityPill: {
     borderWidth: 1,
     borderRadius: radius.full,
     paddingHorizontal: 7,
     paddingVertical: 2,
+    flexShrink: 1,
+    minWidth: 0,
   },
   rarityPillText: {
     fontSize: 9,
@@ -799,18 +840,21 @@ const makeStyles = (c: PaletteColors) => ({
   },
   itemMeta: {
     width: '100%' as const,
+    minWidth: 0,
     alignItems: 'center' as const,
     gap: 2,
     flex: 1,
     justifyContent: 'flex-start' as const,
   },
   itemName: {
+    width: '100%' as const,
     color: c.textPrimary,
     fontSize: 14,
     fontWeight: '900' as const,
     textAlign: 'center' as const,
   },
   itemDesc: {
+    width: '100%' as const,
     color: c.textSecondary,
     fontSize: 11,
     lineHeight: 14,

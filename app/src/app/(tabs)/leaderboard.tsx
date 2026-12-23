@@ -13,6 +13,7 @@ import { RanksModal } from '@/components/RanksModal';
 import { AdminBadge, Avatar, EmptyState, PlayerTags, RankBadge, Screen } from '@/components/ui';
 import { getLeaderboard, getMyRank } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
+import { getCached, hydrateCache, setCached } from '@/lib/cache';
 import type { LeaderRow } from '@/lib/types';
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
@@ -25,25 +26,81 @@ export default function LeaderboardScreen() {
   const styles = useThemedStyles(makeStyles);
   const [scope, setScope] = useState<Scope>('global');
   const [search, setSearch] = useState('');
-  const [rows, setRows] = useState<LeaderRow[]>([]);
-  const [myRank, setMyRank] = useState<LeaderRow | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [rows, setRows] = useState<LeaderRow[]>(() => getCached<LeaderRow[]>('lb:global') ?? []);
+  const [myRank, setMyRank] = useState<LeaderRow | null>(() => getCached<LeaderRow | null>('lb_rank:global'));
+  const [loading, setLoading] = useState(() => getCached<LeaderRow[]>('lb:global') === null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [ranksOpen, setRanksOpen] = useState(false);
 
+  const handleScopeChange = useCallback((nextScope: Scope) => {
+    setScope(nextScope);
+    if (search.trim() !== '') return;
+    const memRows = getCached<LeaderRow[]>(`lb:${nextScope}`);
+    const memRank = getCached<LeaderRow | null>(`lb_rank:${nextScope}`);
+    if (memRows !== null) {
+      setRows(memRows);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    if (memRank !== null) {
+      setMyRank(memRank);
+    }
+  }, [search]);
+
+  // AsyncStorage hydration on cold start when memory cache is empty
+  useEffect(() => {
+    if (search.trim() !== '') return;
+    const lbKey = `lb:${scope}`;
+    const rankKey = `lb_rank:${scope}`;
+    let cancelled = false;
+    if (getCached<LeaderRow[]>(lbKey) === null) {
+      void hydrateCache<LeaderRow[]>(lbKey).then((hydrated) => {
+        if (!cancelled && hydrated !== null) {
+          setRows((prev) => (prev.length === 0 ? hydrated : prev));
+          setLoading(false);
+        }
+      });
+    }
+    if (getCached<LeaderRow | null>(rankKey) === null) {
+      void hydrateCache<LeaderRow | null>(rankKey).then((hydrated) => {
+        if (!cancelled && hydrated !== null) {
+          setMyRank((prev) => prev ?? hydrated);
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [scope, search]);
+
   const loadPage = useCallback(
     async (offset: number, replace: boolean) => {
-      if (!supabaseReady) return;
-      if (replace) setLoading(true);
-      else setLoadingMore(true);
+      if (!supabaseReady) {
+        setLoading(false);
+        return;
+      }
+      const isDefaultList = search.trim() === '';
+      const cacheKey = `lb:${scope}`;
+      if (replace) {
+        const hasCached = isDefaultList && getCached<LeaderRow[]>(cacheKey) !== null;
+        if (!hasCached) setLoading(true);
+      } else {
+        setLoadingMore(true);
+      }
       try {
         const list = await getLeaderboard(scope, offset, PAGE_SIZE, search);
         const safe = list ?? [];
         setRows((prev) => (replace ? safe : [...prev, ...safe]));
         setHasMore(safe.length >= PAGE_SIZE);
+        if (replace && isDefaultList) {
+          setCached(cacheKey, safe);
+        }
       } catch {
-        if (replace) setRows([]);
+        if (replace && (!isDefaultList || getCached<LeaderRow[]>(cacheKey) === null)) {
+          setRows([]);
+        }
       } finally {
         setLoading(false);
         setLoadingMore(false);
@@ -61,9 +118,17 @@ export default function LeaderboardScreen() {
 
   useEffect(() => {
     if (!supabaseReady) return;
+    const rankKey = `lb_rank:${scope}`;
     getMyRank(scope)
-      .then((r) => setMyRank(r))
-      .catch(() => setMyRank(null));
+      .then((r) => {
+        setMyRank(r);
+        setCached(rankKey, r);
+      })
+      .catch(() => {
+        if (getCached<LeaderRow | null>(rankKey) === null) {
+          setMyRank(null);
+        }
+      });
   }, [scope, supabaseReady]);
 
   const showPodium = search.trim() === '' && rows.length >= 1;
@@ -225,7 +290,7 @@ export default function LeaderboardScreen() {
             return (
               <Pressable
                 key={s}
-                onPress={() => setScope(s)}
+                onPress={() => handleScopeChange(s)}
                 style={[styles.segBtn, active && styles.segActive]}
               >
                 <Text allowFontScaling style={[styles.segText, active && styles.segTextActive]}>
@@ -338,6 +403,7 @@ const makeStyles = (c: PaletteColors) => ({
   segBtn: {
     flex: 1,
     paddingVertical: 8,
+    paddingHorizontal: 4,
     borderRadius: radius.sm,
     alignItems: 'center' as const,
   },
@@ -348,6 +414,7 @@ const makeStyles = (c: PaletteColors) => ({
     color: c.textSecondary,
     fontSize: 13,
     fontWeight: '800' as const,
+    flexShrink: 1,
   },
   segTextActive: {
     color: c.inkOnLime,
@@ -388,6 +455,7 @@ const makeStyles = (c: PaletteColors) => ({
     paddingHorizontal: 6,
     gap: 5,
     justifyContent: 'center' as const,
+    overflow: 'hidden' as const,
   },
   podiumFirst: {
     paddingVertical: spacing.md,
@@ -404,7 +472,8 @@ const makeStyles = (c: PaletteColors) => ({
     fontSize: 11,
     fontWeight: '800' as const,
     textAlign: 'center' as const,
-    maxWidth: '100%' as const,
+    width: '100%' as const,
+    flexShrink: 1,
   },
   podiumRating: {
     fontSize: 15,
@@ -426,7 +495,8 @@ const makeStyles = (c: PaletteColors) => ({
     backgroundColor: c.primarySoft,
   },
   rank: {
-    width: 34,
+    minWidth: 34,
+    flexShrink: 0,
     color: c.textSecondary,
     fontSize: 13,
     fontWeight: '900' as const,

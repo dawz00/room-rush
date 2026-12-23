@@ -27,10 +27,17 @@ import {
   sendFriendRequest,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
+import { getCached, hydrateCache, setCached } from '@/lib/cache';
 import type { Club, Friend, FriendRequest, PublicPlayer } from '@/lib/types';
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 type SocialTab = 'friends' | 'clubs';
+
+interface FriendsCache {
+  friends: Friend[];
+  incoming: FriendRequest[];
+  outgoing: FriendRequest[];
+}
 
 const CLUB_ICONS = ['⚡', '🔥', '👑', '🛡️', '🚀', '🎯', '🐺', '💎'] as const;
 
@@ -42,17 +49,18 @@ export default function FriendsScreen() {
 
   const [tab, setTab] = useState<SocialTab>('friends');
 
-  // Friends state
-  const [friends, setFriends] = useState<Friend[]>([]);
-  const [incoming, setIncoming] = useState<FriendRequest[]>([]);
-  const [outgoing, setOutgoing] = useState<FriendRequest[]>([]);
+  // Friends state (initialized synchronously from SWR cache)
+  const initialFriends = getCached<FriendsCache>('friends:data');
+  const [friends, setFriends] = useState<Friend[]>(() => initialFriends?.friends ?? []);
+  const [incoming, setIncoming] = useState<FriendRequest[]>(() => initialFriends?.incoming ?? []);
+  const [outgoing, setOutgoing] = useState<FriendRequest[]>(() => initialFriends?.outgoing ?? []);
   const [friendCodeInput, setFriendCodeInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<PublicPlayer[]>([]);
   const [challengingId, setChallengingId] = useState<string | null>(null);
 
-  // Clubs state
-  const [clubs, setClubs] = useState<Club[]>([]);
+  // Clubs state (initialized synchronously from SWR cache)
+  const [clubs, setClubs] = useState<Club[]>(() => getCached<Club[]>('clubs:list') ?? []);
   const [clubsBusyId, setClubsBusyId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [clubName, setClubName] = useState('');
@@ -61,13 +69,42 @@ export default function FriendsScreen() {
   const [clubDesc, setClubDesc] = useState('');
   const [creatingClub, setCreatingClub] = useState(false);
 
+  useEffect(() => {
+    let cancelled = false;
+    if (getCached<FriendsCache>('friends:data') === null) {
+      void hydrateCache<FriendsCache>('friends:data').then((hydrated) => {
+        if (!cancelled && hydrated) {
+          setFriends((prev) => (prev.length === 0 ? hydrated.friends ?? [] : prev));
+          setIncoming((prev) => (prev.length === 0 ? hydrated.incoming ?? [] : prev));
+          setOutgoing((prev) => (prev.length === 0 ? hydrated.outgoing ?? [] : prev));
+        }
+      });
+    }
+    if (getCached<Club[]>('clubs:list') === null) {
+      void hydrateCache<Club[]>('clubs:list').then((hydrated) => {
+        if (!cancelled && hydrated) {
+          setClubs((prev) => (prev.length === 0 ? hydrated : prev));
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const loadFriends = useCallback(async () => {
     if (!supabaseReady) return;
     try {
       const data = await getFriends();
-      setFriends(data?.friends ?? []);
-      setIncoming(data?.incoming ?? []);
-      setOutgoing(data?.outgoing ?? []);
+      const next: FriendsCache = {
+        friends: data?.friends ?? [],
+        incoming: data?.incoming ?? [],
+        outgoing: data?.outgoing ?? [],
+      };
+      setFriends(next.friends);
+      setIncoming(next.incoming);
+      setOutgoing(next.outgoing);
+      setCached('friends:data', next);
     } catch {
       // ignore transient error
     }
@@ -77,7 +114,9 @@ export default function FriendsScreen() {
     if (!supabaseReady) return;
     try {
       const list = await getClubs();
-      setClubs(list ?? []);
+      const safe = list ?? [];
+      setClubs(safe);
+      setCached('clubs:list', safe);
     } catch {
       // ignore transient error
     }
@@ -569,7 +608,7 @@ const makeStyles = (c: PaletteColors) => ({
     paddingTop: spacing.sm,
     gap: spacing.md,
   },
-  flex: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
   title: {
     color: c.textPrimary,
     fontSize: 26,
@@ -624,15 +663,18 @@ const makeStyles = (c: PaletteColors) => ({
     alignItems: 'center' as const,
     gap: spacing.sm,
     flex: 1,
+    minWidth: 0,
   },
   name: {
     color: c.textPrimary,
     fontSize: 15,
     fontWeight: '800' as const,
+    flexShrink: 1,
   },
   handle: {
     color: c.textSecondary,
     fontSize: 12,
+    flexShrink: 1,
   },
   pendingTag: {
     color: c.textMuted,
@@ -651,6 +693,7 @@ const makeStyles = (c: PaletteColors) => ({
   segBtn: {
     flex: 1,
     paddingVertical: 8,
+    paddingHorizontal: 4,
     borderRadius: radius.sm,
     alignItems: 'center' as const,
   },
@@ -661,6 +704,7 @@ const makeStyles = (c: PaletteColors) => ({
     color: c.textSecondary,
     fontSize: 13,
     fontWeight: '800' as const,
+    flexShrink: 1,
   },
   segTextActive: {
     color: c.inkOnLime,
@@ -683,6 +727,7 @@ const makeStyles = (c: PaletteColors) => ({
     borderColor: c.surfaceBorder,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
+    flexShrink: 0,
   },
   clubEmblemText: {
     fontSize: 22,
@@ -691,23 +736,26 @@ const makeStyles = (c: PaletteColors) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 5,
-    flexWrap: 'wrap' as const,
+    minWidth: 0,
   },
   clubRank: {
     color: c.textMuted,
     fontSize: 12,
     fontWeight: '900' as const,
+    flexShrink: 0,
   },
   clubTag: {
     color: c.neonLime,
     fontSize: 13,
     fontWeight: '900' as const,
+    flexShrink: 0,
   },
   clubName: {
     color: c.textPrimary,
     fontSize: 15,
     fontWeight: '800' as const,
     flexShrink: 1,
+    minWidth: 0,
   },
   clubMeta: {
     color: c.textSecondary,

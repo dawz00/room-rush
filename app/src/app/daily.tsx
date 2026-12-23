@@ -36,6 +36,7 @@ import {
   submitDailyPhoto,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
+import { getCached, hydrateCache, setCached } from '@/lib/cache';
 import { playSound, triggerHaptic } from '@/lib/feedback';
 import { formatElapsedMs } from '@/lib/gameRules';
 import { getMonotonicMs } from '@/lib/timeSync';
@@ -67,10 +68,10 @@ export default function DailyScreen() {
   const styles = useThemedStyles(makeStyles);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
 
-  const [daily, setDaily] = useState<DailyChallengeState | null>(null);
-  const [quests, setQuests] = useState<DailyQuest[]>([]);
+  const [daily, setDaily] = useState<DailyChallengeState | null>(() => getCached<DailyChallengeState>('daily:state'));
+  const [quests, setQuests] = useState<DailyQuest[]>(() => getCached<DailyQuest[]>('daily:quests') ?? []);
   const [claimingCode, setClaimingCode] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => getCached<DailyChallengeState>('daily:state') === null);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [phase, setPhase] = useState<DailyCapturePhase>('idle');
   const [torch, setTorch] = useState(false);
@@ -82,6 +83,28 @@ export default function DailyScreen() {
   const cameraRef = useRef<CameraView | null>(null);
   const startMonoRef = useRef<number>(0);
 
+  useEffect(() => {
+    let cancelled = false;
+    if (getCached<DailyChallengeState>('daily:state') === null) {
+      void hydrateCache<DailyChallengeState>('daily:state').then((hydrated) => {
+        if (!cancelled && hydrated) {
+          setDaily((prev) => prev ?? hydrated);
+          setLoading(false);
+        }
+      });
+    }
+    if (getCached<DailyQuest[]>('daily:quests') === null) {
+      void hydrateCache<DailyQuest[]>('daily:quests').then((hydrated) => {
+        if (!cancelled && hydrated) {
+          setQuests((prev) => (prev.length === 0 ? hydrated : prev));
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const loadDaily = useCallback(async () => {
     if (!supabaseReady) {
       setLoading(false);
@@ -92,10 +115,15 @@ export default function DailyScreen() {
         getDailyChallenge(),
         getDailyQuests().catch(() => []),
       ]);
+      const safeQuests = qList ?? [];
       setDaily(data);
-      setQuests(qList ?? []);
+      setQuests(safeQuests);
+      setCached('daily:state', data);
+      setCached('daily:quests', safeQuests);
     } catch (err) {
-      showToast(getFriendlyError(err, language), 'error');
+      if (getCached<DailyChallengeState>('daily:state') === null) {
+        showToast(getFriendlyError(err, language), 'error');
+      }
     } finally {
       setLoading(false);
     }
@@ -430,7 +458,7 @@ export default function DailyScreen() {
         </View>
       </View>
 
-      {loading ? (
+      {loading && !daily ? (
         <LoadingState label={t('common.loading')} />
       ) : !daily ? (
         <EmptyState
