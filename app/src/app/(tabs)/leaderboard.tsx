@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -8,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { RanksModal } from '@/components/RanksModal';
 import { AdminBadge, Avatar, EmptyState, PlayerTags, RankBadge, Screen } from '@/components/ui';
 import { getLeaderboard, getMyRank } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
@@ -18,7 +20,7 @@ type Scope = 'global' | 'friends' | 'weekly';
 const PAGE_SIZE = 50;
 
 export default function LeaderboardScreen() {
-  const { t, language, supabaseReady } = useAuth();
+  const { t, language, profile, supabaseReady } = useAuth();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
   const [scope, setScope] = useState<Scope>('global');
@@ -28,6 +30,7 @@ export default function LeaderboardScreen() {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  const [ranksOpen, setRanksOpen] = useState(false);
 
   const loadPage = useCallback(
     async (offset: number, replace: boolean) => {
@@ -64,6 +67,7 @@ export default function LeaderboardScreen() {
   }, [scope, supabaseReady]);
 
   const showPodium = search.trim() === '' && rows.length >= 1;
+  const listData = showPodium ? rows.slice(3) : rows;
   const podiumOrder = showPodium
     ? [rows[1] ?? null, rows[0] ?? null, rows[2] ?? null]
     : [];
@@ -77,12 +81,16 @@ export default function LeaderboardScreen() {
     if (!showPodium) return null;
     const ranks = [2, 1, 3];
     const accents = ['#C0C7D1', '#FFC83D', '#CD7F32'];
+    const lipColors = ['#8A94A3', '#C99212', '#94561A'];
+    const heights = [146, 174, 134];
 
     return (
       <View style={styles.podiumCard}>
         {podiumOrder.map((player, idx) => {
           const place = ranks[idx];
           const accent = accents[idx];
+          const lip = lipColors[idx];
+          const minHeight = heights[idx];
           const isFirst = place === 1;
           if (!player) {
             return <View key={`empty-${place}`} style={styles.podiumSlot} />;
@@ -93,19 +101,25 @@ export default function LeaderboardScreen() {
               onPress={() =>
                 router.push({ pathname: '/player/[id]', params: { id: player.user_id } })
               }
-              style={[
+              style={({ pressed }) => [
                 styles.podiumSlot,
                 styles.podiumBox,
                 isFirst && styles.podiumFirst,
-                { borderColor: `${accent}88` },
+                {
+                  minHeight,
+                  borderColor: `${accent}AA`,
+                  borderBottomColor: lip,
+                  borderBottomWidth: 5,
+                },
+                pressed && { opacity: 0.9, transform: [{ translateY: 2 }] },
               ]}
             >
-              <Text style={styles.podiumCrown}>
+              <Text style={isFirst ? styles.podiumCrownFirst : styles.podiumCrown}>
                 {isFirst ? '👑' : place === 2 ? '🥈' : '🥉'}
               </Text>
               <Avatar
                 avatarKey={player.avatar}
-                size={isFirst ? 54 : 44}
+                size={isFirst ? 56 : 44}
                 ringColor={accent}
                 frameCode={player.equipped_frame}
               />
@@ -124,7 +138,8 @@ export default function LeaderboardScreen() {
               </Text>
               {player.tags && player.tags.length > 0 ? (
                 <PlayerTags
-                  tags={[player.tags[0]]}
+                  tags={player.tags}
+                  maxTags={1}
                   language={language}
                   compact
                   centered
@@ -168,10 +183,10 @@ export default function LeaderboardScreen() {
         <Text allowFontScaling numberOfLines={1} style={styles.handle}>
           @{item.username} · {t('leaderboard.winsShort', { count: item.wins })}
         </Text>
-        {(item.tags && item.tags.length > 0) || item.equipped_title ? (
+        {item.tags && item.tags.length > 0 ? (
           <PlayerTags
             tags={item.tags}
-            equippedTitle={item.equipped_title}
+            maxTags={1}
             language={language}
             compact
             style={styles.rowTags}
@@ -190,9 +205,20 @@ export default function LeaderboardScreen() {
   return (
     <Screen padded={false}>
       <View style={styles.header}>
-        <Text allowFontScaling style={styles.title}>
-          {t('leaderboard.title')}
-        </Text>
+        <View style={styles.titleRow}>
+          <Text allowFontScaling style={styles.title}>
+            {t('leaderboard.title')}
+          </Text>
+          <Pressable
+            onPress={() => setRanksOpen(true)}
+            style={({ pressed }) => [styles.ranksBtn, pressed && { opacity: 0.8 }]}
+          >
+            <Ionicons name="ribbon-outline" size={15} color={colors.neonLime} />
+            <Text allowFontScaling={false} style={styles.ranksBtnText}>
+              {language === 'ru' ? 'Ранги' : 'Ranks'}
+            </Text>
+          </Pressable>
+        </View>
         <View style={styles.segment}>
           {(['global', 'friends', 'weekly'] as Scope[]).map((s) => {
             const active = s === scope;
@@ -220,7 +246,7 @@ export default function LeaderboardScreen() {
       </View>
 
       <FlatList
-        data={rows}
+        data={listData}
         keyExtractor={(item) => `${item.user_id}-${item.rank}`}
         renderItem={renderRow}
         ListHeaderComponent={renderPodiumCard() ?? undefined}
@@ -234,12 +260,12 @@ export default function LeaderboardScreen() {
         ListEmptyComponent={
           loading ? (
             <ActivityIndicator color={colors.neonLime} style={styles.loader} />
-          ) : (
+          ) : !showPodium ? (
             <EmptyState
               icon="🏆"
               title={supabaseReady ? t('leaderboard.empty') : t('common.connectSupabase')}
             />
-          )
+          ) : undefined
         }
         ListFooterComponent={
           loadingMore ? <ActivityIndicator color={colors.neonLime} style={styles.loader} /> : undefined
@@ -254,6 +280,12 @@ export default function LeaderboardScreen() {
           {renderRow({ item: myRank })}
         </View>
       ) : null}
+
+      <RanksModal
+        visible={ranksOpen}
+        onClose={() => setRanksOpen(false)}
+        rating={profile?.rating ?? 1000}
+      />
     </Screen>
   );
 }
@@ -265,11 +297,35 @@ const makeStyles = (c: PaletteColors) => ({
     paddingBottom: spacing.md,
     gap: spacing.sm,
   },
+  titleRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: spacing.sm,
+  },
   title: {
     color: c.textPrimary,
     fontSize: 26,
     fontWeight: '900' as const,
     letterSpacing: 0.6,
+    flexShrink: 1,
+  },
+  ranksBtn: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
+    backgroundColor: c.primarySoft,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    borderColor: c.neonLime,
+    borderRadius: radius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  ranksBtnText: {
+    color: c.neonLime,
+    fontSize: 12,
+    fontWeight: '900' as const,
   },
   segment: {
     flexDirection: 'row' as const,
@@ -316,7 +372,7 @@ const makeStyles = (c: PaletteColors) => ({
     alignItems: 'flex-end' as const,
     justifyContent: 'space-between' as const,
     gap: spacing.xs,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
     paddingTop: spacing.xs,
   },
   podiumSlot: {
@@ -330,17 +386,18 @@ const makeStyles = (c: PaletteColors) => ({
     borderWidth: 1.5,
     paddingVertical: spacing.sm,
     paddingHorizontal: 6,
-    gap: 4,
-    minHeight: 132,
+    gap: 5,
     justifyContent: 'center' as const,
   },
   podiumFirst: {
-    minHeight: 156,
     paddingVertical: spacing.md,
     backgroundColor: c.surface2,
   },
   podiumCrown: {
     fontSize: 18,
+  },
+  podiumCrownFirst: {
+    fontSize: 24,
   },
   podiumName: {
     color: c.textPrimary,

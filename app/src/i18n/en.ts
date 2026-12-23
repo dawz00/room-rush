@@ -28,7 +28,8 @@ const en = {
   },
   tabs: {
     home: 'Home',
-    leaderboard: 'Leaderboard',
+    leaderboard: 'Ranks',
+    shop: 'Shop',
     friends: 'Friends',
     profile: 'Profile',
   },

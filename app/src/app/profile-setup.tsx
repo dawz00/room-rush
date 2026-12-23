@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/authContext';
 import { isValidUsername } from '@/lib/gameRules';
 import { generateRandomIdentity } from '@/lib/randomName';
 import type { Language } from '@/lib/types';
-import { AVATARS, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
+import { radius, spacing, STARTER_AVATARS, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function ProfileSetupScreen() {
   const { t, language, setLanguageLocal, refreshProfile } = useAuth();
@@ -17,7 +17,7 @@ export default function ProfileSetupScreen() {
 
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [avatar, setAvatar] = useState(AVATARS[0].key);
+  const [avatar, setAvatar] = useState(STARTER_AVATARS[0].key);
   const [lang, setLang] = useState<Language>(language);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,7 +129,7 @@ export default function ProfileSetupScreen() {
           {t('profileSetup.avatar')}
         </Text>
         <View style={styles.avatarGrid}>
-          {AVATARS.map((a) => {
+          {STARTER_AVATARS.map((a) => {
             const active = a.key === avatar;
             return (
               <Pressable
@@ -146,6 +146,9 @@ export default function ProfileSetupScreen() {
             );
           })}
         </View>
+        <Text allowFontScaling style={styles.hint}>
+          {lang === 'ru' ? 'Больше аватарок — в Магазине' : 'More avatars unlock in Shop'}
+        </Text>
 
         <Text allowFontScaling style={styles.label}>
           {t('profileSetup.language')}

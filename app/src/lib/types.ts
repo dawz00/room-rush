@@ -425,7 +425,7 @@ export interface DailyQuest {
 
 export interface CosmeticItem {
   code: string;
-  slot: 'frame' | 'title';
+  slot: 'avatar' | 'frame' | 'title';
   name_en: string;
   name_ru: string;
   description_en: string;

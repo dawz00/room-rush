@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   LoadingState,
+  PlayerTags,
   RankBadge,
   Screen,
   useToast,
@@ -63,6 +64,7 @@ export default function PlayerProfileScreen() {
 
   const p = data.profile;
   const isMe = user?.id === p.id;
+  const unlockedAchievements = (data.achievements ?? []).filter((a) => Boolean(a.unlocked_at));
 
   const handleAddFriend = async () => {
     try {
@@ -114,8 +116,9 @@ export default function PlayerProfileScreen() {
       <Card style={styles.heroCard}>
         <Avatar
           avatarKey={p.avatar}
-          size={78}
+          size={80}
           ringColor={divisionColors[p.rank_tier]}
+          frameCode={p.equipped_frame}
           presence={data.presence}
         />
         <Text allowFontScaling style={styles.name}>
@@ -124,6 +127,13 @@ export default function PlayerProfileScreen() {
         <Text allowFontScaling style={styles.handle}>
           @{p.username}
         </Text>
+        <PlayerTags
+          tags={p.tags}
+          equippedTitle={p.equipped_title}
+          language={language}
+          centered
+          style={styles.tagsWrap}
+        />
         <RankBadge
           tier={p.rank_tier}
           rating={p.rating}
@@ -156,16 +166,32 @@ export default function PlayerProfileScreen() {
         </Card>
       ) : (
         <>
+          <View style={styles.wldRow}>
+            {[
+              { label: t('profile.wins'), val: p.wins, color: colors.success },
+              { label: t('profile.losses'), val: p.losses, color: colors.error },
+              { label: t('profile.draws'), val: p.draws, color: colors.warning },
+            ].map((box) => (
+              <Card key={box.label} style={styles.wldBox}>
+                <Text allowFontScaling style={[styles.wldVal, { color: box.color }]}>
+                  {box.val}
+                </Text>
+                <Text allowFontScaling style={styles.wldLabel}>
+                  {box.label}
+                </Text>
+              </Card>
+            ))}
+          </View>
+
           <Card style={styles.sectionCard}>
             <Text allowFontScaling style={styles.sectionLabel}>
               {t('player.stats')}
             </Text>
             {[
-              { k: t('profile.wins'), v: String(p.wins) },
-              { k: t('profile.losses'), v: String(p.losses) },
-              { k: t('profile.totalFound'), v: String(data.stats.total_items_found) },
-              { k: t('profile.fastestFind'), v: formatElapsedMs(data.stats.fastest_find_ms) },
               { k: t('profile.accuracy'), v: formatPercent(data.stats.accuracy) },
+              { k: t('profile.fastestFind'), v: formatElapsedMs(data.stats.fastest_find_ms) },
+              { k: t('profile.winStreak'), v: String(data.stats.current_streak ?? p.current_streak ?? 0) },
+              { k: t('profile.totalFound'), v: String(data.stats.total_items_found) },
             ].map((row) => (
               <View key={row.k} style={styles.statLine}>
                 <Text allowFontScaling style={styles.statKey}>{row.k}</Text>
@@ -174,17 +200,14 @@ export default function PlayerProfileScreen() {
             ))}
           </Card>
 
-          {data.achievements.length > 0 ? (
+          {unlockedAchievements.length > 0 ? (
             <Card style={styles.sectionCard}>
               <Text allowFontScaling style={styles.sectionLabel}>
                 {t('player.achievements')}
               </Text>
               <View style={styles.achGrid}>
-                {data.achievements.map((a) => (
-                  <View
-                    key={a.code}
-                    style={[styles.achTile, !a.unlocked_at && styles.achLocked]}
-                  >
+                {unlockedAchievements.map((a) => (
+                  <View key={a.code} style={styles.achTile}>
                     <Text style={styles.achEmoji}>{a.icon || '🏅'}</Text>
                     <Text allowFontScaling numberOfLines={2} style={styles.achTitle}>
                       {a.title}
@@ -267,7 +290,30 @@ const makeStyles = (c: PaletteColors) => ({
   handle: {
     color: c.textSecondary,
     fontSize: 14,
+  },
+  tagsWrap: {
     marginBottom: spacing.xs,
+  },
+  wldRow: {
+    flexDirection: 'row' as const,
+    gap: spacing.xs,
+  },
+  wldBox: {
+    flex: 1,
+    alignItems: 'center' as const,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xs,
+    gap: 2,
+  },
+  wldVal: {
+    fontSize: 18,
+    fontWeight: '900' as const,
+  },
+  wldLabel: {
+    color: c.textMuted,
+    fontSize: 9,
+    fontWeight: '900' as const,
+    letterSpacing: 0.6,
   },
   actionRow: {
     flexDirection: 'row' as const,
@@ -312,7 +358,6 @@ const makeStyles = (c: PaletteColors) => ({
     alignItems: 'center' as const,
     gap: 4,
   },
-  achLocked: { opacity: 0.35, borderColor: c.surfaceBorder },
   achEmoji: { fontSize: 22 },
   achTitle: { color: c.textPrimary, fontSize: 11, textAlign: 'center' as const, fontWeight: '700' as const },
   dangerRow: {

@@ -158,6 +158,8 @@ const makeStyles = (c: PaletteColors) => ({
   variant_primary: {
     backgroundColor: c.neonLime,
     borderColor: c.neonLimeDark,
+    borderBottomWidth: 4,
+    borderBottomColor: c.neonLimeDark,
   },
   variant_blue: {
     backgroundColor: c.electricBlue,

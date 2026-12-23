@@ -394,6 +394,6 @@ export const buyCosmetic = (code: string) =>
     p_code: code,
   });
 
-export const equipCosmetic = (code: string, slot: 'frame' | 'title') =>
+export const equipCosmetic = (code: string, slot: 'avatar' | 'frame' | 'title') =>
   callRpc<void>('equip_cosmetic', { p_code: code, p_slot: slot });
 

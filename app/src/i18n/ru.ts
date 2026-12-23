@@ -29,6 +29,7 @@ const ru = {
   tabs: {
     home: 'Главная',
     leaderboard: 'Рейтинг',
+    shop: 'Магазин',
     friends: 'Друзья',
     profile: 'Профиль',
   },

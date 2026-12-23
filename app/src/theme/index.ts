@@ -329,19 +329,31 @@ export interface AvatarDef {
   bg: string;
 }
 
-export const AVATARS: AvatarDef[] = [
+export const STARTER_AVATARS: AvatarDef[] = [
   { key: 'fox', emoji: '🦊', bg: '#C2652E' },
   { key: 'cat', emoji: '🐱', bg: '#7D5BA6' },
   { key: 'dog', emoji: '🐶', bg: '#B07D4F' },
   { key: 'panda', emoji: '🐼', bg: '#4E5D6C' },
   { key: 'owl', emoji: '🦉', bg: '#5560A3' },
   { key: 'tiger', emoji: '🐯', bg: '#CC7032' },
+];
+
+export const AVATARS: AvatarDef[] = [
+  ...STARTER_AVATARS,
   { key: 'frog', emoji: '🐸', bg: '#4B9B60' },
   { key: 'robot', emoji: '🤖', bg: '#3E7CB1' },
-  { key: 'alien', emoji: '👽', bg: '#3B9A83' },
   { key: 'ghost', emoji: '👻', bg: '#66758A' },
-  { key: 'unicorn', emoji: '🦄', bg: '#C05A8D' },
   { key: 'octopus', emoji: '🐙', bg: '#845EC2' },
+  { key: 'unicorn', emoji: '🦄', bg: '#C05A8D' },
+  { key: 'alien', emoji: '👽', bg: '#3B9A83' },
+  { key: 'ninja', emoji: '🥷', bg: '#3D5A80' },
+  { key: 'chef', emoji: '👨‍🍳', bg: '#D96870' },
+  { key: 'detective', emoji: '🕵️', bg: '#4B79B8' },
+  { key: 'dino', emoji: '🦖', bg: '#4FA85A' },
+  { key: 'pirate', emoji: '🏴‍☠️', bg: '#B8861A' },
+  { key: 'wizard', emoji: '🧙', bg: '#6C5BC4' },
+  { key: 'astronaut', emoji: '🧑‍🚀', bg: '#3D9E94' },
+  { key: 'dragon', emoji: '🐉', bg: '#C99220' },
 ];
 
 export const AVATAR_MAP: Record<string, AvatarDef> = Object.fromEntries(

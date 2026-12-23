@@ -8,6 +8,9 @@ const FRAME_COLORS: Record<string, string> = {
   frame_coral: '#F07A82',
   frame_lavender: '#9D8DF5',
   frame_gold: '#EBB73B',
+  frame_aurora: '#49C7BA',
+  frame_frost: '#94D2F5',
+  frame_obsidian: '#E85D68',
 };
 
 interface AvatarProps {

@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { RanksModal } from '@/components/RanksModal';
 import { RatingChart } from '@/components/RatingChart';
 import {
   AdminBadge,
@@ -9,20 +10,25 @@ import {
   Button,
   Card,
   CategoryArtwork,
+  ModalSheet,
   PlayerTags,
   ProgressBar,
   RankBadge,
   Screen,
+  useToast,
 } from '@/components/ui';
 import { localizeItemName } from '@/i18n';
 import {
   getCategoryStats,
+  getFriendlyError,
   getItemStats,
   getMatchHistory,
   getPlayerProfile,
   getRatingHistory,
+  updateProfile,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
+import { playSound, triggerHaptic } from '@/lib/feedback';
 import {
   computeWinRate,
   formatElapsedMs,
@@ -38,10 +44,20 @@ import type {
   PlayerStats,
   RatingPoint,
 } from '@/lib/types';
-import { divisionColors, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
+import {
+  AVATARS,
+  divisionColors,
+  radius,
+  spacing,
+  STARTER_AVATARS,
+  useAppTheme,
+  useThemedStyles,
+  type PaletteColors,
+} from '@/theme';
 
 export default function ProfileScreen() {
-  const { profile, user, language, showAdminUI, supabaseReady, t } = useAuth();
+  const { profile, user, language, showAdminUI, supabaseReady, refreshProfile, t } = useAuth();
+  const { showToast } = useToast();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
   const [stats, setStats] = useState<PlayerStats | null>(null);
@@ -50,6 +66,37 @@ export default function ProfileScreen() {
   const [categories, setCategories] = useState<CategoryStat[]>([]);
   const [items, setItems] = useState<ItemStat[]>([]);
   const [matches, setMatches] = useState<MatchHistoryRow[]>([]);
+  const [ranksOpen, setRanksOpen] = useState(false);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [savingAvatar, setSavingAvatar] = useState<string | null>(null);
+
+  const ownedAvatarDefs = useMemo(() => {
+    const starterKeys = new Set(STARTER_AVATARS.map((a) => a.key));
+    const unlocked = new Set(
+      (profile?.unlocked_cosmetics ?? []).map((c) => c.replace(/^avatar_/, ''))
+    );
+    if (profile?.avatar) unlocked.add(profile.avatar);
+    return AVATARS.filter((a) => starterKeys.has(a.key) || unlocked.has(a.key));
+  }, [profile]);
+
+  const handleSelectAvatar = async (avatarKey: string) => {
+    if (savingAvatar || avatarKey === profile?.avatar) {
+      setCustomizeOpen(false);
+      return;
+    }
+    setSavingAvatar(avatarKey);
+    try {
+      await updateProfile({ avatar: avatarKey });
+      playSound('success');
+      triggerHaptic('light');
+      await refreshProfile();
+      setCustomizeOpen(false);
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setSavingAvatar(null);
+    }
+  };
 
   const loadAll = useCallback(async () => {
     if (!supabaseReady || !user) return;
@@ -95,14 +142,11 @@ export default function ProfileScreen() {
           {t('profile.title')}
         </Text>
         <View style={styles.headerRight}>
-          <Pressable
-            onPress={() => router.push('/shop')}
-            style={styles.coinsHeaderPill}
-          >
+          <View style={styles.coinsHeaderPill}>
             <Text allowFontScaling={false} style={styles.coinsHeaderText}>
               🪙 {profile?.coins ?? 0}
             </Text>
-          </Pressable>
+          </View>
           <Pressable onPress={() => router.push('/settings')} style={styles.gearBtn}>
             <Ionicons name="settings-outline" size={22} color={colors.white} />
           </Pressable>
@@ -113,7 +157,7 @@ export default function ProfileScreen() {
       <Card style={styles.heroCard}>
         <Avatar
           avatarKey={profile?.avatar}
-          size={76}
+          size={78}
           ringColor={divisionColors[divProg.tier]}
           frameCode={profile?.equipped_frame}
         />
@@ -126,30 +170,39 @@ export default function ProfileScreen() {
           </Text>
           {showAdmin ? <AdminBadge onPress={() => router.push('/admin')} /> : null}
         </View>
-        <PlayerTags
-          tags={profile?.tags}
-          equippedTitle={profile?.equipped_title}
-          language={language}
-          centered
-          style={styles.tagsWrap}
-        />
-        <RankBadge
-          tier={divProg.tier}
-          rating={rating}
-          size="lg"
-          label={t(`divisions.${divProg.tier}`)}
-        />
-        <View style={styles.progWrap}>
+        {profile?.tags && profile.tags.length > 0 ? (
+          <PlayerTags
+            tags={profile.tags}
+            maxTags={1}
+            language={language}
+            centered
+            style={styles.tagsWrap}
+          />
+        ) : null}
+        <Pressable
+          onPress={() => setRanksOpen(true)}
+          style={({ pressed }) => [styles.rankTapWrap, pressed && { opacity: 0.8 }]}
+        >
+          <RankBadge
+            tier={divProg.tier}
+            rating={rating}
+            size="lg"
+            label={t(`divisions.${divProg.tier}`)}
+          />
+          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+        </Pressable>
+        <Pressable onPress={() => setRanksOpen(true)} style={styles.progWrap}>
           <ProgressBar value={divProg.progress} color={divisionColors[divProg.tier]} height={8} />
-        </View>
-        <Button
-          title={language === 'ru' ? 'МАГАЗИН' : 'SHOP'}
-          variant="blue"
-          size="sm"
-          leftIcon={<Ionicons name="bag-handle-outline" size={16} color={colors.pureWhite} />}
-          onPress={() => router.push('/shop')}
-          style={styles.adminBtn}
-        />
+        </Pressable>
+        <Pressable
+          onPress={() => setCustomizeOpen(true)}
+          style={({ pressed }) => [styles.customizePill, pressed && { opacity: 0.82 }]}
+        >
+          <Ionicons name="color-palette-outline" size={16} color={colors.neonLime} />
+          <Text allowFontScaling={false} style={styles.customizePillText}>
+            {language === 'ru' ? 'Изменить' : 'Customize'}
+          </Text>
+        </Pressable>
         {showAdmin ? (
           <Button
             title={t('admin.title')}
@@ -364,6 +417,48 @@ export default function ProfileScreen() {
           })
         )}
       </Card>
+
+      <RanksModal
+        visible={ranksOpen}
+        onClose={() => setRanksOpen(false)}
+        rating={rating}
+      />
+
+      <ModalSheet
+        visible={customizeOpen}
+        onClose={() => setCustomizeOpen(false)}
+        title={language === 'ru' ? 'Выбор аватара' : 'Customize Avatar'}
+      >
+        <View style={styles.avatarGrid}>
+          {ownedAvatarDefs.map((a) => {
+            const active = a.key === profile?.avatar;
+            return (
+              <Pressable
+                key={a.key}
+                disabled={savingAvatar !== null}
+                onPress={() => void handleSelectAvatar(a.key)}
+                style={[
+                  styles.avatarPick,
+                  { backgroundColor: a.bg },
+                  active && styles.avatarPickActive,
+                ]}
+              >
+                <Text style={styles.avatarPickEmoji}>{a.emoji}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Button
+          title={language === 'ru' ? 'Больше в Магазине' : 'More in Shop'}
+          variant="primary"
+          size="md"
+          leftIcon={<Ionicons name="storefront-outline" size={18} color={colors.inkOnLime} />}
+          onPress={() => {
+            setCustomizeOpen(false);
+            router.push('/(tabs)/shop');
+          }}
+        />
+      </ModalSheet>
     </Screen>
   );
 }
@@ -444,7 +539,54 @@ const makeStyles = (c: PaletteColors) => ({
   },
   progWrap: {
     width: '100%' as const,
+    marginTop: spacing.xs,
+  },
+  rankTapWrap: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 4,
+    marginTop: spacing.xs,
+  },
+  customizePill: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
+    backgroundColor: c.primarySoft,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    borderColor: c.neonLime,
+    borderRadius: radius.full,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     marginTop: spacing.sm,
+  },
+  customizePillText: {
+    color: c.neonLime,
+    fontSize: 13,
+    fontWeight: '900' as const,
+  },
+  avatarGrid: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: spacing.sm,
+    justifyContent: 'center' as const,
+    paddingVertical: spacing.xs,
+  },
+  avatarPick: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  avatarPickActive: {
+    borderColor: c.neonLime,
+    transform: [{ scale: 1.08 }],
+  },
+  avatarPickEmoji: {
+    fontSize: 30,
   },
   adminBtn: {
     marginTop: spacing.xs,

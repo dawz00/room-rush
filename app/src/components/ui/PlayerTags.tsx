@@ -18,6 +18,7 @@ interface PlayerTagsProps {
   language?: Language;
   compact?: boolean;
   centered?: boolean;
+  maxTags?: number;
   style?: ViewStyle;
 }
 
@@ -27,11 +28,13 @@ export function PlayerTags({
   language = 'en',
   compact = false,
   centered = false,
+  maxTags,
   style,
 }: PlayerTagsProps) {
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
-  const safeTags = tags ?? [];
+  const rawTags = tags ?? [];
+  const safeTags = typeof maxTags === 'number' ? rawTags.slice(0, maxTags) : rawTags;
   const titleMeta = equippedTitle ? TITLE_LABELS[equippedTitle] : null;
   const fallbackTitle =
     equippedTitle && !titleMeta

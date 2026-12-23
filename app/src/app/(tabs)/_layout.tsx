@@ -49,6 +49,19 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="shop"
+        options={{
+          title: t('tabs.shop'),
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={focused ? 'storefront' : 'storefront-outline'}
+              size={size}
+              color={typeof color === 'string' ? color : colors.textMuted}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="friends"
         options={{
           title: t('tabs.friends'),
