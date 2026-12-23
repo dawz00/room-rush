@@ -432,7 +432,7 @@ interface AvatarProps {
   style?: ViewStyle;
 }
 
-export function Avatar({
+export const Avatar = React.memo(function Avatar({
   avatarKey,
   size = 44,
   ringColor,
@@ -720,7 +720,7 @@ export function Avatar({
       ) : null}
     </View>
   );
-}
+});
 
 const makeStyles = (c: PaletteColors) => ({
   wrap: {

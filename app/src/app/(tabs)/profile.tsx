@@ -70,7 +70,18 @@ interface ProfileFullCache {
 }
 
 export default function ProfileScreen() {
-  const { profile, user, language, showAdminUI, supabaseReady, refreshProfile, t } = useAuth();
+  const {
+    profile,
+    user,
+    language,
+    isAdmin,
+    adminModeEnabled,
+    setAdminModeEnabled,
+    showAdminUI,
+    supabaseReady,
+    refreshProfile,
+    t,
+  } = useAuth();
   const { showToast } = useToast();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
@@ -317,21 +328,54 @@ export default function ProfileScreen() {
         <Pressable onPress={() => setRanksOpen(true)} style={styles.progWrap}>
           <ProgressBar value={divProg.progress} color={divisionColors[divProg.tier]} height={8} />
         </Pressable>
-        <Pressable
-          onPress={() => {
-            setCustomizeOpen(true);
-            void loadAll();
-          }}
-          style={({ pressed }) => [
-            styles.customizePill,
-            pressed && { opacity: 0.82 },
-          ]}
-        >
-          <Ionicons name="color-palette-outline" size={16} color={colors.neonLime} />
-          <Text allowFontScaling={false} style={styles.customizePillText}>
-            {language === 'ru' ? 'Изменить' : 'Customize'}
-          </Text>
-        </Pressable>
+        <View style={styles.heroActionRow}>
+          <Pressable
+            onPress={() => {
+              setCustomizeOpen(true);
+              void loadAll();
+            }}
+            style={({ pressed }) => [
+              styles.customizePill,
+              pressed && { opacity: 0.82 },
+            ]}
+          >
+            <Ionicons name="color-palette-outline" size={16} color={colors.neonLime} />
+            <Text allowFontScaling={false} style={styles.customizePillText}>
+              {language === 'ru' ? 'Изменить' : 'Customize'}
+            </Text>
+          </Pressable>
+          {isAdmin ? (
+            <Pressable
+              onPress={() => void setAdminModeEnabled(!adminModeEnabled)}
+              style={({ pressed }) => [
+                styles.adminTogglePill,
+                adminModeEnabled && styles.adminTogglePillActive,
+                pressed && { opacity: 0.82 },
+              ]}
+            >
+              <Ionicons
+                name={adminModeEnabled ? 'shield-checkmark' : 'shield-outline'}
+                size={15}
+                color={adminModeEnabled ? colors.inkOnLime : colors.textSecondary}
+              />
+              <Text
+                allowFontScaling={false}
+                style={[
+                  styles.adminTogglePillText,
+                  adminModeEnabled && styles.adminTogglePillTextActive,
+                ]}
+              >
+                {language === 'ru'
+                  ? adminModeEnabled
+                    ? 'Админ: ВКЛ'
+                    : 'Админ: ВЫКЛ'
+                  : adminModeEnabled
+                    ? 'Admin: ON'
+                    : 'Admin: OFF'}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
         {showAdmin ? (
           <Button
             title={t('admin.title')}
@@ -1084,6 +1128,14 @@ const makeStyles = (c: PaletteColors) => ({
     gap: 4,
     marginTop: spacing.xs,
   },
+  heroActionRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    flexWrap: 'wrap' as const,
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
   customizePill: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
@@ -1095,7 +1147,30 @@ const makeStyles = (c: PaletteColors) => ({
     borderRadius: radius.full,
     paddingHorizontal: 16,
     paddingVertical: 8,
-    marginTop: spacing.sm,
+  },
+  adminTogglePill: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
+    backgroundColor: c.surface2,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    borderColor: c.surfaceBorder,
+    borderRadius: radius.full,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  adminTogglePillActive: {
+    backgroundColor: c.neonLime,
+    borderColor: c.neonLime,
+  },
+  adminTogglePillText: {
+    color: c.textSecondary,
+    fontSize: 12,
+    fontWeight: '900' as const,
+  },
+  adminTogglePillTextActive: {
+    color: c.inkOnLime,
   },
   customizePillClean: {
     borderBottomWidth: 1,

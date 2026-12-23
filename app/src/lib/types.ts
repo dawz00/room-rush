@@ -356,6 +356,10 @@ export interface AdminUser {
   display_name: string;
   avatar?: string;
   rating: number;
+  rank_tier?: string;
+  coins?: number;
+  wins?: number;
+  losses?: number;
   is_banned?: boolean;
   banned?: boolean;
   matches_played?: number;
@@ -473,4 +477,16 @@ export interface Club {
   total_rating: number;
   is_member: boolean;
   is_owner: boolean;
+}
+
+export interface ClubMessage {
+  id: string;
+  club_id: string;
+  user_id: string;
+  body: string;
+  kind: 'text' | 'emoji' | 'gift';
+  created_at: string;
+  username: string;
+  display_name: string;
+  avatar: string;
 }

@@ -18,6 +18,7 @@ import { APP_VERSION, MODE_LIST } from '@/config/app';
 import {
   adminBanUser,
   adminCreateSandboxMatch,
+  adminGrantCoins,
   adminListConfig,
   adminListItems,
   adminListReports,
@@ -25,6 +26,7 @@ import {
   adminMetrics,
   adminResolveReport,
   adminSetItemActive,
+  adminSetRating,
   adminUpdateConfig,
   adminVerificationFailures,
   getFriendlyError,
@@ -498,21 +500,63 @@ export default function AdminScreen() {
         ? users.map((u) => {
             const banned = Boolean(u.is_banned ?? u.banned);
             return (
-              <Card key={u.id} style={styles.rowCard}>
-                <View style={styles.flex}>
-                  <Text allowFontScaling style={styles.rowTitle}>
-                    @{u.username}
-                  </Text>
-                  <Text allowFontScaling style={styles.rowSub}>
-                    {u.display_name} · {u.rating}
-                  </Text>
+              <Card
+                key={u.id}
+                accentColor={banned ? colors.error : undefined}
+                style={styles.colCard}
+              >
+                <Pressable
+                  onPress={() => router.push({ pathname: '/player/[id]', params: { id: u.id } })}
+                  style={styles.rowCard}
+                >
+                  <View style={styles.flex}>
+                    <Text allowFontScaling style={styles.rowTitle}>
+                      @{u.username} {banned ? '🚫' : ''}
+                    </Text>
+                    <Text allowFontScaling style={styles.rowSub}>
+                      {u.display_name} · 🏆 {u.rating} MMR · 🪙 {u.coins ?? 0} · W{u.wins ?? 0}/L{u.losses ?? 0}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                </Pressable>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: 4 }}>
+                  <Button
+                    title="+500 🪙"
+                    size="sm"
+                    variant="secondary"
+                    onPress={() =>
+                      void adminGrantCoins(u.id, 500)
+                        .then((r) => {
+                          showToast(`@${u.username}: ${r.coins} 🪙`, 'success');
+                          return loadTab();
+                        })
+                        .catch((err) => showToast(getFriendlyError(err, language), 'error'))
+                    }
+                  />
+                  <Button
+                    title="+100 MMR"
+                    size="sm"
+                    variant="blue"
+                    onPress={() =>
+                      void adminSetRating(u.id, (u.rating ?? 1000) + 100)
+                        .then((r) => {
+                          showToast(`@${u.username}: ${r.rating} MMR`, 'success');
+                          return loadTab();
+                        })
+                        .catch((err) => showToast(getFriendlyError(err, language), 'error'))
+                    }
+                  />
+                  <Button
+                    title={banned ? t('admin.unban') : t('admin.ban')}
+                    size="sm"
+                    variant={banned ? 'secondary' : 'danger'}
+                    onPress={() =>
+                      void adminBanUser(u.id, !banned)
+                        .then(() => loadTab())
+                        .catch((err) => showToast(getFriendlyError(err, language), 'error'))
+                    }
+                  />
                 </View>
-                <Button
-                  title={banned ? t('admin.unban') : t('admin.ban')}
-                  size="sm"
-                  variant={banned ? 'secondary' : 'danger'}
-                  onPress={() => void adminBanUser(u.id, !banned).then(() => loadTab())}
-                />
               </Card>
             );
           })

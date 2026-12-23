@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Share, Text, TextInput, View } from 'react-native';
+import { ClubChatModal } from '@/components/ClubChatModal';
 import {
   Avatar,
   Button,
@@ -63,6 +64,7 @@ export default function FriendsScreen() {
   // Clubs state (initialized synchronously from SWR cache)
   const [clubs, setClubs] = useState<Club[]>(() => getCached<Club[]>('clubs:list') ?? []);
   const [clubsBusyId, setClubsBusyId] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [clubName, setClubName] = useState('');
   const [clubTag, setClubTag] = useState('');
@@ -512,13 +514,22 @@ export default function FriendsScreen() {
                       {myClub.description}
                     </Text>
                   ) : null}
-                  <Button
-                    title={language === 'ru' ? 'ПОКИНУТЬ КЛУБ' : 'LEAVE CLUB'}
-                    variant="secondary"
-                    size="sm"
-                    loading={clubsBusyId === myClub.id}
-                    onPress={() => void handleLeaveClub(myClub)}
-                  />
+                  <View style={styles.rowGap}>
+                    <Button
+                      title={language === 'ru' ? '💬 ЧАТ КЛУБА' : '💬 CLUB CHAT'}
+                      variant="blue"
+                      size="sm"
+                      onPress={() => setChatOpen(true)}
+                      style={styles.flex}
+                    />
+                    <Button
+                      title={language === 'ru' ? 'ПОКИНУТЬ' : 'LEAVE'}
+                      variant="secondary"
+                      size="sm"
+                      loading={clubsBusyId === myClub.id}
+                      onPress={() => void handleLeaveClub(myClub)}
+                    />
+                  </View>
                 </Card>
               );
             }
@@ -693,6 +704,12 @@ export default function FriendsScreen() {
           />
         </View>
       </ModalSheet>
+
+      <ClubChatModal
+        visible={chatOpen}
+        club={sortedClubs.find((c) => c.is_member) ?? null}
+        onClose={() => setChatOpen(false)}
+      />
     </Screen>
   );
 }

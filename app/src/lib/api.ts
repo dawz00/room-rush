@@ -12,6 +12,7 @@ import type {
   Category,
   CategoryStat,
   Club,
+  ClubMessage,
   CosmeticItem,
   DailyChallengeState,
   DailyGiftStatus,
@@ -442,4 +443,32 @@ export const createClub = (name: string, tag: string, icon: string, description:
 export const joinClub = (clubId: string) => callRpc<void>('join_club', { p_club_id: clubId });
 
 export const leaveClub = () => callRpc<void>('leave_club');
+
+// --- Club Chat, Daily Club Gift & Admin Economy (v2.5.0) ---
+export const getClubMessages = (clubId: string, limit = 40) =>
+  callRpc<ClubMessage[]>('get_club_messages', { p_club_id: clubId, p_limit: limit });
+
+export const sendClubMessage = (clubId: string, body: string, kind: 'text' | 'emoji' = 'text') =>
+  callRpc<{ id: string; body: string; kind: string }>('send_club_message', {
+    p_club_id: clubId,
+    p_body: body,
+    p_kind: kind,
+  });
+
+export const sendClubGift = (clubId: string) =>
+  callRpc<{ ok: boolean; coins_each: number; members_rewarded: number }>('send_club_gift', {
+    p_club_id: clubId,
+  });
+
+export const adminGrantCoins = (userId: string, delta: number) =>
+  callRpc<{ user_id: string; coins: number }>('admin_grant_coins', {
+    p_user_id: userId,
+    p_delta: delta,
+  });
+
+export const adminSetRating = (userId: string, rating: number) =>
+  callRpc<{ user_id: string; rating: number; rank_tier: string }>('admin_set_rating', {
+    p_user_id: userId,
+    p_rating: rating,
+  });
 
