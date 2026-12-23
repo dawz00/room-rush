@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -31,10 +31,50 @@ function Tower({ x, accent, dark }: { x: number; accent: string; dark: string })
   );
 }
 
+
+function Decor({ arena }: { arena: ArenaTheme }) {
+  const a = arena.accent;
+  const items: React.ReactNode[] = [];
+  switch (arena.pattern) {
+    case 'grid': // windows / tiles
+      for (let i = 0; i < 4; i++)
+        items.push(
+          <Rect key={i} x={82 + i * 52} y={34} width={36} height={30} rx={3} fill={a} fillOpacity={0.12} stroke={a} strokeOpacity={0.5} strokeWidth={1.5} />,
+          <Line key={`m${i}`} x1={100 + i * 52} y1={34} x2={100 + i * 52} y2={64} stroke={a} strokeOpacity={0.4} />
+        );
+      break;
+    case 'diag': // curtains / stripes
+      for (let i = 0; i < 9; i++)
+        items.push(<Line key={i} x1={80 + i * 25} y1={68} x2={100 + i * 25} y2={26} stroke={a} strokeOpacity={0.3} strokeWidth={4} />);
+      break;
+    case 'diamond': // gems
+      for (let i = 0; i < 5; i++)
+        items.push(<Polygon key={i} points={`${96 + i * 42},30 ${106 + i * 42},44 ${96 + i * 42},58 ${86 + i * 42},44`} fill={a} fillOpacity={0.25} stroke={a} strokeOpacity={0.7} strokeWidth={1.5} />);
+      break;
+    case 'arcs': // neon arches
+      for (let i = 0; i < 4; i++)
+        items.push(<Ellipse key={i} cx={VX} cy={HORIZON} rx={30 + i * 22} ry={20 + i * 12} fill="none" stroke={a} strokeOpacity={0.55 - i * 0.1} strokeWidth={2.5} />);
+      break;
+    case 'chevron': // pillars
+      for (let i = 0; i < 4; i++)
+        items.push(<Rect key={i} x={92 + i * 56} y={28} width={10} height={42} fill={a} fillOpacity={0.3} stroke={a} strokeOpacity={0.6} />);
+      items.push(<Polygon key="roof" points={`80,28 ${VX},8 280,28`} fill={a} fillOpacity={0.15} stroke={a} strokeOpacity={0.5} />);
+      break;
+    default: // rays / sunburst
+      for (let i = -5; i <= 5; i++)
+        items.push(<Line key={i} x1={VX} y1={HORIZON} x2={VX + i * 40} y2={0} stroke={a} strokeOpacity={0.28} strokeWidth={5} />);
+  }
+  return <>{items}</>;
+}
+
 /**
  * Lightweight Clash-Royale-style arena scene: sky, perspective floor,
  * two towers and a glowing pedestal. Pure SVG, no images, no animation.
  */
+const styles = StyleSheet.create({
+  prop: { position: 'absolute', top: 6, alignSelf: 'center', fontSize: 40, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 8 },
+});
+
 export const ArenaStage = React.memo(function ArenaStage({ arena }: { arena: ArenaTheme }) {
   const floorLines: number[] = [];
   for (let i = -6; i <= 6; i++) floorLines.push(i);
@@ -80,6 +120,7 @@ export const ArenaStage = React.memo(function ArenaStage({ arena }: { arena: Are
           />
         ))}
         <Line x1={0} y1={HORIZON} x2={W} y2={HORIZON} stroke={arena.accent} strokeOpacity={0.6} strokeWidth={2} />
+        <Decor arena={arena} />
         {/* towers */}
         <Tower x={16} accent={arena.accent} dark={arena.bgStart} />
         <Tower x={W - 50} accent={arena.accent} dark={arena.bgStart} />
@@ -89,6 +130,7 @@ export const ArenaStage = React.memo(function ArenaStage({ arena }: { arena: Are
         {/* border */}
         <Rect x={1} y={1} width={W - 2} height={H - 2} rx={14} fill="none" stroke={arena.accent} strokeOpacity={0.8} strokeWidth={2} />
       </Svg>
+      <Text allowFontScaling={false} style={styles.prop}>{arena.icon}</Text>
     </View>
   );
 });
