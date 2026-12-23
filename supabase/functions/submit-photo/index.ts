@@ -61,7 +61,14 @@ Deno.serve(async (req) => {
   }
   const userId = userData.user.id;
 
-  let body: { round_id?: string; captured_elapsed_ms?: number; image_base64?: string };
+  let body: {
+    round_id?: string;
+    daily_challenge_date?: string;
+    daily_item_index?: number;
+    captured_elapsed_ms?: number;
+    image_base64?: string;
+    admin_skip_ai?: boolean;
+  };
   try {
     body = await req.json();
   } catch {
@@ -69,11 +76,110 @@ Deno.serve(async (req) => {
   }
 
   const roundId = String(body.round_id ?? '').trim();
+  const dailyDate = String(body.daily_challenge_date ?? '').trim();
+  const dailyIndex = typeof body.daily_item_index === 'number' ? body.daily_item_index : -1;
   const capturedMs = Number(body.captured_elapsed_ms ?? -1);
   const imageBase64Raw = String(body.image_base64 ?? '').trim();
+  const wantsAdminSkip = body.admin_skip_ai === true;
 
-  if (!roundId || !Number.isFinite(capturedMs) || !imageBase64Raw) {
+  // --- Branch A: Daily Challenge verification ---
+  if (dailyDate && dailyIndex >= 0 && dailyIndex <= 2) {
+    if (!Number.isFinite(capturedMs) || !imageBase64Raw || imageBase64Raw.length > 2_000_000) {
+      return jsonRes({ status: 'error', reason_code: 'BAD_REQUEST', message_key: 'verify_error' }, 400);
+    }
+    const cleanB64 = imageBase64Raw.includes(',') ? imageBase64Raw.split(',')[1] : imageBase64Raw;
+    const { data: dc } = await adminClient
+      .from('daily_challenges')
+      .select('item_ids')
+      .eq('challenge_date', dailyDate)
+      .maybeSingle();
+
+    const targetItemId = dc?.item_ids?.[dailyIndex];
+    if (!targetItemId) {
+      return jsonRes({ status: 'error', reason_code: 'ROUND_CLOSED', message_key: 'verify_round_closed' }, 404);
+    }
+
+    const { data: itemRow } = await adminClient
+      .from('items')
+      .select('name_en, name_ru, aliases, not_aliases, description, verification_prompt')
+      .eq('id', targetItemId)
+      .single();
+
+    if (!itemRow) {
+      return jsonRes({ status: 'error', reason_code: 'PROVIDER_ERROR', message_key: 'verify_error' }, 500);
+    }
+
+    const { data: cfgRows } = await adminClient
+      .from('app_config')
+      .select('key, value')
+      .in('key', ['accept_confidence', 'uncertain_confidence']);
+    const cfgMap = new Map<string, number>();
+    for (const row of cfgRows ?? []) cfgMap.set(row.key, Number(row.value));
+
+    const aiRes = await ImageVerificationService.verify({
+      target: itemRow,
+      imageBase64: cleanB64,
+      mimeType: 'image/jpeg',
+      acceptConfidence: cfgMap.get('accept_confidence') ?? 0.75,
+      uncertainConfidence: cfgMap.get('uncertain_confidence') ?? 0.45,
+      mockHint: req.headers.get('x-mock-hint'),
+    });
+
+    if (aiRes.accepted) {
+      await adminClient.rpc('record_daily_submission_internal', {
+        p_challenge_date: dailyDate,
+        p_item_index: dailyIndex,
+        p_user_id: userId,
+        p_item_id: targetItemId,
+        p_elapsed_ms: Math.round(capturedMs),
+        p_accepted: true,
+      });
+    }
+
+    return jsonRes({
+      status: aiRes.reason_code === 'PROVIDER_ERROR' ? 'error' : aiRes.accepted ? 'accepted' : 'rejected',
+      reason_code: aiRes.reason_code,
+      message_key: aiRes.message_key,
+      confidence: aiRes.confidence,
+      detected_object: aiRes.detected_object,
+      effective_ms: aiRes.accepted ? Math.round(capturedMs) : null,
+      attempts_used: 1,
+      attempts_left: aiRes.accepted ? 0 : 2,
+      provider: aiRes.provider,
+    });
+  }
+
+  if (!roundId || !Number.isFinite(capturedMs) || (!imageBase64Raw && !wantsAdminSkip)) {
     return jsonRes({ status: 'error', reason_code: 'BAD_REQUEST', message_key: 'verify_error' }, 400);
+  }
+
+  // Admin sandbox quick-pass (verified server-side: caller must be in public.admins AND match must be test_mode=true)
+  if (wantsAdminSkip) {
+    const { data: isAdm } = await adminClient.from('admins').select('user_id').eq('user_id', userId).maybeSingle();
+    const { data: rr } = await adminClient.from('rounds').select('id, match_id, item_id').eq('id', roundId).maybeSingle();
+    if (!isAdm || !rr) {
+      return jsonRes({ status: 'error', reason_code: 'BAD_REQUEST', message_key: 'err_forbidden' }, 403);
+    }
+    const { data: mm } = await adminClient.from('matches').select('test_mode').eq('id', rr.match_id).maybeSingle();
+    if (!mm?.test_mode) {
+      return jsonRes({ status: 'error', reason_code: 'BAD_REQUEST', message_key: 'err_forbidden' }, 403);
+    }
+    const { data: quickRes } = await adminClient.rpc('record_submission_internal', {
+      p_round_id: roundId,
+      p_user_id: userId,
+      p_storage_path: null,
+      p_image_sha256: null,
+      p_captured_elapsed_ms: Math.max(500, Math.round(capturedMs)),
+      p_verification_status: 'accepted',
+      p_confidence: 1,
+      p_detected_object: 'admin_sandbox',
+      p_reason_code: 'MATCH',
+      p_rejection_reason: null,
+      p_provider: 'mock',
+      p_provider_latency_ms: 1,
+      p_raw_result: { admin_sandbox: true },
+    });
+    return jsonRes(quickRes);
   }
 
   // Max ~1.5 MB base64 (~1.1 MB decoded image)

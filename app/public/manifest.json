@@ -1,0 +1,9 @@
+{
+  "name": "ROOM RUSH",
+  "short_name": "ROOM RUSH",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0E1624",
+  "theme_color": "#4EB8F5"
+}

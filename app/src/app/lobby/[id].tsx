@@ -6,6 +6,7 @@ import {
   Avatar,
   Button,
   Card,
+  CategoryArtwork,
   LoadingState,
   PlayerCard,
   Screen,
@@ -158,6 +159,24 @@ export default function LobbyScreen() {
             <Button title={t('lobby.shareLink')} variant="blue" size="sm" onPress={handleShare} style={styles.flex} />
           </View>
         </Card>
+      ) : null}
+
+      {state.allowed_categories && state.allowed_categories.length > 0 ? (
+        <View style={styles.catSection}>
+          <Text allowFontScaling style={styles.sectionLabel}>
+            {t('lobby.activeCategories')}
+          </Text>
+          <View style={styles.catChipRow}>
+            {state.allowed_categories.map((cat) => (
+              <View key={cat} style={styles.catChip}>
+                <CategoryArtwork category={cat} size={15} showFrame={false} />
+                <Text allowFontScaling style={styles.catChipText}>
+                  {t(`categories.${cat}`)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
       ) : null}
 
       <View style={styles.section}>
@@ -336,6 +355,30 @@ const makeStyles = (c: PaletteColors) => ({
   friendSub: {
     color: c.textSecondary,
     fontSize: 12,
+  },
+  catSection: {
+    gap: spacing.xs,
+  },
+  catChipRow: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: spacing.xs,
+  },
+  catChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
+    backgroundColor: c.surface,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  catChipText: {
+    color: c.textSecondary,
+    fontSize: 11,
+    fontWeight: '700' as const,
   },
   footer: {
     gap: spacing.sm,

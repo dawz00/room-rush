@@ -37,6 +37,7 @@ export interface Profile {
   items_found: number;
   friend_code: string;
   is_test: boolean;
+  is_admin?: boolean;
   settings: ProfileSettings;
   username_changed_at: string | null;
   created_at: string;
@@ -72,6 +73,8 @@ export interface MatchPlayer {
   result: 'win' | 'loss' | 'draw' | null;
   placement: number | null;
   is_me: boolean;
+  is_admin?: boolean;
+  is_bot?: boolean;
 }
 
 export type RoundPlayerState =
@@ -119,6 +122,7 @@ export interface MatchState {
   test_mode: boolean; // mock verification used → no rating changes
   invite_code: string | null;
   host_id: string | null;
+  allowed_categories?: Category[];
   created_at: string;
   started_at: string | null;
   completed_at: string | null;
@@ -160,6 +164,7 @@ export interface PublicPlayer {
   rating: number;
   rank_tier: RankTier;
   wins: number;
+  is_admin?: boolean;
   is_friend: boolean;
   online: boolean;
 }
@@ -193,6 +198,7 @@ export interface LeaderRow {
   wins: number;
   weekly_points?: number;
   is_me: boolean;
+  is_admin?: boolean;
 }
 
 export interface PlayerStats {
@@ -347,5 +353,39 @@ export interface AdminMetrics {
   open_reports?: number;
   verification_fail_rate?: number;
   [key: string]: unknown;
+}
+
+export interface DailyRun {
+  found_indices: number[];
+  item_times_ms: Record<string, number>;
+  total_ms: number | null;
+  completed_at: string | null;
+}
+
+export interface DailyLeaderRow {
+  rank: number;
+  user_id: string;
+  username: string;
+  display_name: string;
+  avatar: string;
+  rank_tier: RankTier;
+  is_admin?: boolean;
+  total_ms: number;
+  is_me: boolean;
+}
+
+export interface DailyChallengeState {
+  challenge_date: string;
+  items: RoundItem[];
+  my_run: DailyRun;
+  daily_streak: number;
+  leaderboard: DailyLeaderRow[];
+}
+
+export interface AdminConfigItem {
+  key: string;
+  value: number | string | Record<string, unknown>;
+  description: string | null;
+  updated_at: string;
 }
 

@@ -32,6 +32,8 @@ import { GAME_CONFIG } from '@/config/app';
 import { localizeItemName } from '@/i18n';
 import { trackEvent } from '@/lib/analytics';
 import {
+  adminForceNextRound,
+  adminQuickPassRound,
   forfeitMatch,
   getFriendlyError,
   getMatchState,
@@ -59,7 +61,7 @@ interface CapturedPhoto {
 
 export default function MatchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user, language, t } = useAuth();
+  const { user, language, isAdmin, t } = useAuth();
   const { showToast } = useToast();
   const { colors, teamColors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
@@ -76,6 +78,7 @@ export default function MatchScreen() {
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<SubmitPhotoResult | null>(null);
   const [skipLoading, setSkipLoading] = useState(false);
+  const [sandboxLoading, setSandboxLoading] = useState(false);
 
   const cameraRef = useRef<CameraView | null>(null);
   const itemShownRef = useRef<{ roundId: string; monoMs: number } | null>(null);
@@ -414,6 +417,63 @@ export default function MatchScreen() {
     }
   };
 
+  const handleSandboxNextItem = async () => {
+    if (sandboxLoading) return;
+    setSandboxLoading(true);
+    try {
+      const updated = await adminForceNextRound(state.id);
+      setState(updated);
+      setFeedback(null);
+      triggerHaptic('light');
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setSandboxLoading(false);
+    }
+  };
+
+  const handleSandboxAutoPass = async () => {
+    if (sandboxLoading || !currentRound) return;
+    setSandboxLoading(true);
+    try {
+      const shownAt = itemShownRef.current?.roundId === currentRound.id
+        ? itemShownRef.current.monoMs
+        : getMonotonicMs();
+      const elapsedMs = clampElapsedMs(getMonotonicMs() - shownAt, totalSeconds);
+      const res = await adminQuickPassRound(currentRound.id, elapsedMs);
+      setFeedback(res);
+      triggerHaptic('success');
+      await fetchState();
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setSandboxLoading(false);
+    }
+  };
+
+  // Compute consecutive completed rounds won by my_team at the end of state.rounds
+  let roundWinStreak = 0;
+  if (state.my_team !== null) {
+    const completedRounds = state.rounds.filter((r) => r.status === 'completed');
+    for (let i = completedRounds.length - 1; i >= 0; i -= 1) {
+      const r = completedRounds[i];
+      if (!r.is_draw && r.winner_team === state.my_team) {
+        roundWinStreak += 1;
+      } else {
+        break;
+      }
+    }
+  }
+
+  const detectedHint = (() => {
+    const raw = feedback?.detected_object?.trim();
+    if (!raw) return null;
+    if (['none', 'unknown', 'error', 'duplicate', 'null'].includes(raw.toLowerCase())) {
+      return null;
+    }
+    return raw;
+  })();
+
   const testBanner = state.test_mode ? (
     <View style={styles.testBanner}>
       <Text allowFontScaling style={styles.testBannerText}>
@@ -421,6 +481,45 @@ export default function MatchScreen() {
       </Text>
     </View>
   ) : null;
+
+  const adminSandboxBar =
+    isAdmin && state.test_mode && currentRound?.status === 'active' ? (
+      <View style={styles.sandboxBar}>
+        <View style={styles.sandboxBadge}>
+          <Ionicons name="flask" size={12} color={colors.neonLime} />
+          <Text allowFontScaling={false} style={styles.sandboxBadgeText}>
+            {t('match.sandboxBadge')}
+          </Text>
+        </View>
+        <View style={styles.sandboxActions}>
+          <Pressable
+            onPress={() => void handleSandboxNextItem()}
+            disabled={sandboxLoading}
+            style={({ pressed }) => [styles.sandboxBtn, pressed && { opacity: 0.75 }]}
+          >
+            <Ionicons name="shuffle" size={14} color={colors.textPrimary} />
+            <Text allowFontScaling={false} style={styles.sandboxBtnText}>
+              {t('match.sandboxNextItem')}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => void handleSandboxAutoPass()}
+            disabled={sandboxLoading || myState === 'found'}
+            style={({ pressed }) => [
+              styles.sandboxBtn,
+              styles.sandboxPassBtn,
+              (sandboxLoading || myState === 'found') && { opacity: 0.45 },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <Ionicons name="checkmark-done" size={14} color={colors.inkOnLime} />
+            <Text allowFontScaling={false} style={[styles.sandboxBtnText, styles.sandboxPassText]}>
+              {t('match.sandboxAutoPass')}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    ) : null;
 
   // --- Phase: Full-screen Camera (only mounted when user taps Found It) ---
   if (capturePhase === 'camera' && currentRound?.item) {
@@ -755,13 +854,23 @@ export default function MatchScreen() {
   return (
     <Screen scroll edges={['top', 'bottom', 'left', 'right']} contentStyle={styles.content}>
       {testBanner}
+      {adminSandboxBar}
 
       <View style={styles.topRow}>
-        <Text allowFontScaling style={styles.roundBadge}>
-          {isOvertime
-            ? t('match.overtime', { num: currentRound.round_number - GAME_CONFIG.maxRegularRounds })
-            : t('match.roundOf', { num: currentRound.round_number })}
-        </Text>
+        <View style={styles.roundRow}>
+          <Text allowFontScaling style={styles.roundBadge}>
+            {isOvertime
+              ? t('match.overtime', { num: currentRound.round_number - GAME_CONFIG.maxRegularRounds })
+              : t('match.roundOf', { num: currentRound.round_number })}
+          </Text>
+          {roundWinStreak >= 2 ? (
+            <View style={styles.streakBadge}>
+              <Text allowFontScaling={false} style={styles.streakBadgeText}>
+                {t('match.winStreak', { count: roundWinStreak })}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         <Pressable onPress={handleForfeit} hitSlop={10}>
           <Text allowFontScaling style={styles.forfeitText}>
             {t('match.forfeit')}
@@ -812,6 +921,11 @@ export default function MatchScreen() {
           <Text allowFontScaling style={[styles.feedbackTitle, { color: colors.error }]}>
             {t(`verify.${feedback.reason_code}`)}
           </Text>
+          {detectedHint ? (
+            <Text allowFontScaling style={styles.aiHintText}>
+              {t('match.aiSaw', { object: detectedHint })}
+            </Text>
+          ) : null}
           <Text allowFontScaling style={styles.feedbackSub}>
             {attemptsLeft === 1
               ? t('match.attemptLeftOne')
@@ -927,16 +1041,85 @@ const makeStyles = (c: PaletteColors) => ({
     letterSpacing: 0.4,
     textAlign: 'center' as const,
   },
+  sandboxBar: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
+    gap: spacing.xs,
+    backgroundColor: c.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.neonLime,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+  },
+  sandboxBadge: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 4,
+  },
+  sandboxBadgeText: {
+    color: c.neonLime,
+    fontSize: 10,
+    fontWeight: '900' as const,
+    letterSpacing: 0.6,
+  },
+  sandboxActions: {
+    flexDirection: 'row' as const,
+    gap: spacing.xs,
+  },
+  sandboxBtn: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 4,
+    backgroundColor: c.surface2,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  sandboxPassBtn: {
+    backgroundColor: c.neonLime,
+    borderColor: c.neonLime,
+  },
+  sandboxBtnText: {
+    color: c.textPrimary,
+    fontSize: 11,
+    fontWeight: '800' as const,
+  },
+  sandboxPassText: {
+    color: c.inkOnLime,
+  },
   topRow: {
     flexDirection: 'row' as const,
     justifyContent: 'space-between' as const,
     alignItems: 'center' as const,
+  },
+  roundRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.sm,
   },
   roundBadge: {
     color: c.neonLime,
     fontSize: 13,
     fontWeight: '900' as const,
     letterSpacing: 1.5,
+  },
+  streakBadge: {
+    backgroundColor: c.accentSoft,
+    borderWidth: 1,
+    borderColor: c.electricBlue,
+    borderRadius: radius.full,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  streakBadgeText: {
+    color: c.electricBlue,
+    fontSize: 11,
+    fontWeight: '900' as const,
   },
   forfeitText: {
     color: c.textMuted,
@@ -955,6 +1138,12 @@ const makeStyles = (c: PaletteColors) => ({
   feedbackTitle: {
     fontSize: 15,
     fontWeight: '900' as const,
+    textAlign: 'center' as const,
+  },
+  aiHintText: {
+    color: c.textPrimary,
+    fontSize: 13,
+    fontWeight: '800' as const,
     textAlign: 'center' as const,
   },
   feedbackTime: {

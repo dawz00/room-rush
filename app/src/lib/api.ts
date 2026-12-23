@@ -1,6 +1,7 @@
 import { translate } from '@/i18n';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type {
+  AdminConfigItem,
   AdminItem,
   AdminMetrics,
   AdminReport,
@@ -8,7 +9,9 @@ import type {
   AdminVerificationFailure,
   AppNotification,
   BlockedUser,
+  Category,
   CategoryStat,
+  DailyChallengeState,
   Friend,
   FriendRequest,
   Invite,
@@ -129,10 +132,11 @@ export const queueStatus = () => callRpc<QueueStatus>('queue_status');
 export const cancelQueue = () => callRpc<void>('cancel_queue');
 
 // --- Friend lobbies ---
-export const createLobby = (mode: Mode, ranked = true) =>
+export const createLobby = (mode: Mode, ranked = true, categories?: Category[]) =>
   callRpc<{ match_id: string; invite_code: string }>('create_lobby', {
     p_mode: mode,
     p_ranked: ranked,
+    p_categories: categories && categories.length > 0 ? categories : null,
   });
 
 export const joinLobby = (code: string) =>
@@ -311,3 +315,64 @@ export const adminListMatches = (offset = 0) =>
 export const adminVerificationFailures = (limit = 50) =>
   callRpc<AdminVerificationFailure[]>('admin_verification_failures', { p_limit: limit });
 export const adminMetrics = () => callRpc<AdminMetrics>('admin_metrics');
+
+export const adminCreateSandboxMatch = (mode: Mode, categories?: Category[]) =>
+  callRpc<{ match_id: string }>('admin_create_sandbox_match', {
+    p_mode: mode,
+    p_categories: categories && categories.length > 0 ? categories : null,
+  });
+
+export const adminForceNextRound = (matchId: string) =>
+  callRpc<MatchState>('admin_force_next_round', { p_match_id: matchId });
+
+export async function adminQuickPassRound(
+  roundId: string,
+  elapsedMs: number
+): Promise<SubmitPhotoResult> {
+  if (!isSupabaseConfigured) {
+    throw new ApiError('NOT_CONFIGURED', 'Supabase is not configured');
+  }
+  const { data, error } = await supabase.functions.invoke<SubmitPhotoResult>('submit-photo', {
+    body: {
+      round_id: roundId,
+      captured_elapsed_ms: elapsedMs,
+      admin_skip_ai: true,
+    },
+  });
+  if (error) {
+    throw new ApiError(extractErrorCode(error), error.message);
+  }
+  if (!data) {
+    throw new ApiError('NETWORK', 'Empty verification response');
+  }
+  return data;
+}
+
+export const adminListConfig = () => callRpc<AdminConfigItem[]>('admin_list_config');
+
+export const adminUpdateConfig = (key: string, value: number) =>
+  callRpc<void>('admin_update_config', { p_key: key, p_value: value });
+
+// --- Daily Challenge ---
+export const getDailyChallenge = () => callRpc<DailyChallengeState>('get_daily_challenge');
+
+export async function submitDailyPhoto(payload: {
+  daily_challenge_date: string;
+  daily_item_index: number;
+  captured_elapsed_ms: number;
+  image_base64: string;
+}): Promise<SubmitPhotoResult> {
+  if (!isSupabaseConfigured) {
+    throw new ApiError('NOT_CONFIGURED', 'Supabase is not configured');
+  }
+  const { data, error } = await supabase.functions.invoke<SubmitPhotoResult>('submit-photo', {
+    body: payload,
+  });
+  if (error) {
+    throw new ApiError(extractErrorCode(error), error.message);
+  }
+  if (!data) {
+    throw new ApiError('NETWORK', 'Empty verification response');
+  }
+  return data;
+}

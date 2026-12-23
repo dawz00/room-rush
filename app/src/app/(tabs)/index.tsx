@@ -5,15 +5,18 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { ModePickerModal } from '@/components/ModePickerModal';
 import { ThemePickerModal } from '@/components/ThemePickerModal';
 import {
+  AdminBadge,
+  ALL_CATEGORIES,
   Avatar,
   Button,
   Card,
+  CategoryArtwork,
   ModalSheet,
   RankBadge,
   Screen,
   useToast,
 } from '@/components/ui';
-import { APP_NAME } from '@/config/app';
+import { APP_NAME, MODE_LIST } from '@/config/app';
 import { trackEvent } from '@/lib/analytics';
 import {
   createLobby,
@@ -26,11 +29,11 @@ import {
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import { useUserRealtime } from '@/lib/realtime';
-import type { Invite, MatchHistoryRow, Mode } from '@/lib/types';
+import type { Category, Invite, MatchHistoryRow, Mode } from '@/lib/types';
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function HomeScreen() {
-  const { profile, user, language, unreadCount, supabaseReady, t, refreshNotifications } =
+  const { profile, user, language, unreadCount, isAdmin, supabaseReady, t, refreshNotifications } =
     useAuth();
   const { showToast } = useToast();
   const { colors } = useAppTheme();
@@ -40,6 +43,8 @@ export default function HomeScreen() {
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [friendsModalOpen, setFriendsModalOpen] = useState(false);
   const [createModeOpen, setCreateModeOpen] = useState(false);
+  const [lobbyMode, setLobbyMode] = useState<Mode>('1v1');
+  const [selectedCats, setSelectedCats] = useState<Category[]>(() => [...ALL_CATEGORIES]);
   const [joinCode, setJoinCode] = useState('');
   const [joining, setJoining] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -83,12 +88,26 @@ export default function HomeScreen() {
     router.push({ pathname: '/matchmaking', params: { mode } });
   };
 
-  const handleCreateLobby = async (mode: Mode) => {
+  const toggleCategory = (cat: Category) => {
+    setSelectedCats((prev) => {
+      if (prev.includes(cat)) {
+        if (prev.length <= 1) return prev;
+        return prev.filter((c) => c !== cat);
+      }
+      return [...prev, cat];
+    });
+  };
+
+  const handleCreateLobby = async () => {
     setCreateModeOpen(false);
     setCreating(true);
     try {
-      const res = await createLobby(mode, false);
-      trackEvent('lobby_created', { mode });
+      const catsArg =
+        selectedCats.length > 0 && selectedCats.length < ALL_CATEGORIES.length
+          ? selectedCats
+          : undefined;
+      const res = await createLobby(lobbyMode, true, catsArg);
+      trackEvent('lobby_created', { mode: lobbyMode });
       router.push({ pathname: '/lobby/[id]', params: { id: res.match_id } });
     } catch (err) {
       showToast(getFriendlyError(err, language), 'error');
@@ -145,23 +164,31 @@ export default function HomeScreen() {
     <Screen scroll contentStyle={styles.content}>
       {/* Top Player Bar */}
       <View style={styles.topBar}>
-        <Pressable
-          onPress={() => router.push('/(tabs)/profile')}
-          style={styles.playerChip}
-        >
-          <Avatar avatarKey={profile?.avatar} size={42} />
+        <View style={styles.playerChip}>
+          <Pressable onPress={() => router.push('/(tabs)/profile')}>
+            <Avatar avatarKey={profile?.avatar} size={42} />
+          </Pressable>
           <View style={styles.playerMeta}>
-            <Text allowFontScaling numberOfLines={1} style={styles.handle}>
-              @{profile?.username ?? 'guest'}
-            </Text>
-            <RankBadge
-              tier={profile?.rank_tier ?? 'rookie'}
-              rating={profile?.rating ?? 1000}
-              size="sm"
-              label={t(`divisions.${profile?.rank_tier ?? 'rookie'}`)}
-            />
+            <View style={styles.handleRow}>
+              <Pressable onPress={() => router.push('/(tabs)/profile')} style={styles.handleBtn}>
+                <Text allowFontScaling numberOfLines={1} style={styles.handle}>
+                  @{profile?.username ?? 'guest'}
+                </Text>
+              </Pressable>
+              {isAdmin || profile?.is_admin ? (
+                <AdminBadge compact onPress={() => router.push('/admin')} />
+              ) : null}
+            </View>
+            <Pressable onPress={() => router.push('/(tabs)/profile')}>
+              <RankBadge
+                tier={profile?.rank_tier ?? 'rookie'}
+                rating={profile?.rating ?? 1000}
+                size="sm"
+                label={t(`divisions.${profile?.rank_tier ?? 'rookie'}`)}
+              />
+            </Pressable>
           </View>
-        </Pressable>
+        </View>
 
         <View style={styles.topIcons}>
           <Pressable
@@ -274,7 +301,7 @@ export default function HomeScreen() {
           style={styles.playBtn}
         />
         <View style={styles.modeBadgesRow}>
-          {(['1v1', '2v2', '1v3', '1v4'] as Mode[]).map((m) => (
+          {(['1v1', '2v2', 'ffa3', 'ffa4'] as Mode[]).map((m) => (
             <Pressable
               key={m}
               onPress={() => handleStartMatchmaking(m)}
@@ -322,27 +349,28 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      {/* Daily Challenge (Coming Soon) */}
-      <Card style={styles.dailyCard}>
-        <View style={styles.dailyRow}>
-          <View style={[styles.tileIcon, { backgroundColor: colors.surface2 }]}>
-            <Ionicons name="flame-outline" size={22} color={colors.textMuted} />
+      {/* Daily Challenge (Unlocked!) */}
+      <Pressable
+        onPress={() => router.push('/daily')}
+        style={({ pressed }) => pressed && styles.pressed}
+      >
+        <Card accentColor={colors.electricBlue} style={styles.dailyCard}>
+          <View style={styles.dailyRow}>
+            <View style={[styles.tileIcon, { backgroundColor: colors.accentSoft }]}>
+              <Ionicons name="flame" size={22} color={colors.electricBlue} />
+            </View>
+            <View style={styles.flex}>
+              <Text allowFontScaling style={styles.dailyTitle}>
+                {t('home.dailyChallenge')}
+              </Text>
+              <Text allowFontScaling style={styles.dailySub}>
+                {t('home.dailyChallengeSub')}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.electricBlue} />
           </View>
-          <View style={styles.flex}>
-            <Text allowFontScaling style={styles.dailyTitle}>
-              {t('home.dailyChallenge')}
-            </Text>
-            <Text allowFontScaling style={styles.dailySub}>
-              {t('common.comingSoon')}
-            </Text>
-          </View>
-          <View style={styles.soonChip}>
-            <Text allowFontScaling style={styles.soonText}>
-              {t('common.comingSoon').toUpperCase()}
-            </Text>
-          </View>
-        </View>
-      </Card>
+        </Card>
+      </Pressable>
 
       {/* Bottom Stats Strip */}
       <View style={styles.statsRow}>
@@ -419,14 +447,83 @@ export default function HomeScreen() {
         </View>
       </ModalSheet>
 
-      {/* Mode Picker for Create Lobby */}
-      <ModePickerModal
+      {/* Create Lobby Sheet with Mode + "In My Home" Category Filter */}
+      <ModalSheet
         visible={createModeOpen}
         onClose={() => setCreateModeOpen(false)}
-        onSelect={(m) => void handleCreateLobby(m)}
         title={t('home.createLobby')}
-        selectedMode="1v1"
-      />
+      >
+        <Text allowFontScaling style={styles.sectionLabel}>
+          {t('modes.selectTitle')}
+        </Text>
+        <View style={styles.lobbyModeRow}>
+          {MODE_LIST.map((m) => {
+            const active = m.id === lobbyMode;
+            return (
+              <Pressable
+                key={m.id}
+                onPress={() => setLobbyMode(m.id)}
+                style={[styles.lobbyModePill, active && styles.lobbyModePillActive]}
+              >
+                <Text allowFontScaling={false} style={styles.lobbyModeIcon}>
+                  {m.icon}
+                </Text>
+                <Text
+                  allowFontScaling={false}
+                  style={[styles.lobbyModeText, active && styles.lobbyModeTextActive]}
+                >
+                  {t(m.shortKey)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.catHeaderRow}>
+          <Text allowFontScaling style={styles.sectionLabel}>
+            {t('lobby.categoriesTitle')}
+          </Text>
+          <Pressable
+            onPress={() => setSelectedCats([...ALL_CATEGORIES])}
+            style={styles.resetChip}
+          >
+            <Text allowFontScaling style={styles.resetChipText}>
+              {t('lobby.categoriesReset')}
+            </Text>
+          </Pressable>
+        </View>
+        <Text allowFontScaling style={styles.catHint}>
+          {t('lobby.categoriesHint')}
+        </Text>
+        <View style={styles.catGrid}>
+          {ALL_CATEGORIES.map((cat) => {
+            const active = selectedCats.includes(cat);
+            return (
+              <Pressable
+                key={cat}
+                onPress={() => toggleCategory(cat)}
+                style={[styles.catChip, active && styles.catChipActive]}
+              >
+                <CategoryArtwork category={cat} size={15} showFrame={false} />
+                <Text
+                  allowFontScaling
+                  style={[styles.catChipText, active && styles.catChipTextActive]}
+                >
+                  {t(`categories.${cat}`)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Button
+          title={t('home.createLobby')}
+          size="lg"
+          loading={creating}
+          onPress={() => void handleCreateLobby()}
+          style={styles.createLobbyBtn}
+        />
+      </ModalSheet>
 
       {/* Appearance & Theme Picker */}
       <ThemePickerModal
@@ -457,6 +554,14 @@ const makeStyles = (c: PaletteColors) => ({
   },
   playerMeta: {
     gap: 3,
+    flexShrink: 1,
+  },
+  handleRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
+  },
+  handleBtn: {
     flexShrink: 1,
   },
   handle: {
@@ -634,7 +739,6 @@ const makeStyles = (c: PaletteColors) => ({
     fontWeight: '800' as const,
   },
   dailyCard: {
-    opacity: 0.78,
     padding: spacing.md,
   },
   dailyRow: {
@@ -643,26 +747,14 @@ const makeStyles = (c: PaletteColors) => ({
     gap: spacing.md,
   },
   dailyTitle: {
-    color: c.textSecondary,
+    color: c.textPrimary,
     fontSize: 15,
-    fontWeight: '800' as const,
+    fontWeight: '900' as const,
   },
   dailySub: {
-    color: c.textMuted,
+    color: c.textSecondary,
     fontSize: 12,
-  },
-  soonChip: {
-    backgroundColor: c.surface2,
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderColor: c.surfaceBorder,
-  },
-  soonText: {
-    color: c.textMuted,
-    fontSize: 10,
-    fontWeight: '900' as const,
+    fontWeight: '600' as const,
   },
   statsRow: {
     flexDirection: 'row' as const,
@@ -709,5 +801,92 @@ const makeStyles = (c: PaletteColors) => ({
     fontSize: 16,
     fontWeight: '800' as const,
     letterSpacing: 1.5,
+  },
+  lobbyModeRow: {
+    flexDirection: 'row' as const,
+    gap: spacing.xs,
+  },
+  lobbyModePill: {
+    flex: 1,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 2,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    backgroundColor: c.surface2,
+    borderWidth: 1.5,
+    borderColor: c.surfaceBorder,
+  },
+  lobbyModePillActive: {
+    borderColor: c.neonLime,
+    backgroundColor: c.primarySoft,
+  },
+  lobbyModeIcon: {
+    fontSize: 16,
+  },
+  lobbyModeText: {
+    color: c.textSecondary,
+    fontSize: 11,
+    fontWeight: '900' as const,
+  },
+  lobbyModeTextActive: {
+    color: c.neonLime,
+  },
+  catHeaderRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    marginTop: spacing.xs,
+  },
+  resetChip: {
+    backgroundColor: c.surface2,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+  },
+  resetChipText: {
+    color: c.neonLime,
+    fontSize: 11,
+    fontWeight: '800' as const,
+  },
+  catHint: {
+    color: c.textMuted,
+    fontSize: 12,
+  },
+  catGrid: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: spacing.xs,
+  },
+  catChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
+    backgroundColor: c.surface2,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    opacity: 0.55,
+  },
+  catChipActive: {
+    opacity: 1,
+    borderColor: c.neonLime,
+    backgroundColor: c.primarySoft,
+  },
+  catChipText: {
+    color: c.textSecondary,
+    fontSize: 12,
+    fontWeight: '700' as const,
+  },
+  catChipTextActive: {
+    color: c.textPrimary,
+    fontWeight: '800' as const,
+  },
+  createLobbyBtn: {
+    marginTop: spacing.xs,
   },
 });

@@ -4,8 +4,11 @@ import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { RatingChart } from '@/components/RatingChart';
 import {
+  AdminBadge,
   Avatar,
+  Button,
   Card,
+  CategoryArtwork,
   ProgressBar,
   RankBadge,
   Screen,
@@ -34,10 +37,10 @@ import type {
   PlayerStats,
   RatingPoint,
 } from '@/lib/types';
-import { CATEGORY_ICONS, divisionColors, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
+import { divisionColors, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function ProfileScreen() {
-  const { profile, user, language, supabaseReady, t } = useAuth();
+  const { profile, user, language, isAdmin, supabaseReady, t } = useAuth();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
   const [stats, setStats] = useState<PlayerStats | null>(null);
@@ -82,6 +85,7 @@ export default function ProfileScreen() {
   const rating = profile?.rating ?? 1000;
   const divProg = getDivisionProgress(rating);
   const winRate = computeWinRate(wins, losses, draws);
+  const showAdmin = isAdmin || Boolean(profile?.is_admin);
 
   return (
     <Screen scroll contentStyle={styles.content}>
@@ -104,9 +108,12 @@ export default function ProfileScreen() {
         <Text allowFontScaling style={styles.displayName}>
           {profile?.display_name ?? profile?.username ?? 'Player'}
         </Text>
-        <Text allowFontScaling style={styles.handle}>
-          @{profile?.username ?? 'guest'}
-        </Text>
+        <View style={styles.handleRow}>
+          <Text allowFontScaling style={styles.handle}>
+            @{profile?.username ?? 'guest'}
+          </Text>
+          {showAdmin ? <AdminBadge onPress={() => router.push('/admin')} /> : null}
+        </View>
         <RankBadge
           tier={divProg.tier}
           rating={rating}
@@ -116,6 +123,16 @@ export default function ProfileScreen() {
         <View style={styles.progWrap}>
           <ProgressBar value={divProg.progress} color={divisionColors[divProg.tier]} height={8} />
         </View>
+        {showAdmin ? (
+          <Button
+            title={t('admin.title')}
+            variant="secondary"
+            size="sm"
+            leftIcon={<Ionicons name="shield-checkmark" size={16} color={colors.neonLime} />}
+            onPress={() => router.push('/admin')}
+            style={styles.adminBtn}
+          />
+        ) : null}
       </Card>
 
       {/* W / L / D / Win % */}
@@ -231,9 +248,12 @@ export default function ProfileScreen() {
           {categories.map((c) => (
             <View key={c.category} style={styles.catRow}>
               <View style={styles.catTop}>
-                <Text allowFontScaling style={styles.catName}>
-                  {CATEGORY_ICONS[c.category]} {t(`categories.${c.category}`)}
-                </Text>
+                <View style={styles.catNameWrap}>
+                  <CategoryArtwork category={c.category} size={26} />
+                  <Text allowFontScaling style={styles.catName}>
+                    {t(`categories.${c.category}`)}
+                  </Text>
+                </View>
                 <Text allowFontScaling style={styles.catPct}>
                   {formatPercent(c.mastery)}
                 </Text>
@@ -358,15 +378,24 @@ const makeStyles = (c: PaletteColors) => ({
     fontWeight: '900' as const,
     marginTop: spacing.xs,
   },
+  handleRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.xs,
+    marginBottom: spacing.xs,
+  },
   handle: {
     color: c.textSecondary,
     fontSize: 14,
     fontWeight: '600' as const,
-    marginBottom: spacing.xs,
   },
   progWrap: {
     width: '100%' as const,
     marginTop: spacing.sm,
+  },
+  adminBtn: {
+    marginTop: spacing.xs,
+    width: '100%' as const,
   },
   wldRow: {
     flexDirection: 'row' as const,
@@ -471,6 +500,12 @@ const makeStyles = (c: PaletteColors) => ({
   catTop: {
     flexDirection: 'row' as const,
     justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+  },
+  catNameWrap: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.sm,
   },
   catName: {
     color: c.textPrimary,

@@ -1,30 +1,50 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
-import { Button, Card, EmptyState, LoadingState, Screen, useToast } from '@/components/ui';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ThemePickerModal } from '@/components/ThemePickerModal';
+import {
+  AdminBadge,
+  ALL_CATEGORIES,
+  Button,
+  Card,
+  CategoryArtwork,
+  EmptyState,
+  LoadingState,
+  Screen,
+  useToast,
+} from '@/components/ui';
+import { MODE_LIST } from '@/config/app';
 import {
   adminBanUser,
+  adminCreateSandboxMatch,
+  adminListConfig,
   adminListItems,
   adminListReports,
   adminListUsers,
   adminMetrics,
   adminResolveReport,
   adminSetItemActive,
+  adminUpdateConfig,
   adminVerificationFailures,
   getFriendlyError,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import type {
+  AdminConfigItem,
   AdminItem,
   AdminMetrics,
   AdminReport,
   AdminUser,
   AdminVerificationFailure,
+  Category,
+  Mode,
 } from '@/lib/types';
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
-type AdminTab = 'items' | 'reports' | 'failures' | 'users' | 'metrics';
+type AdminTab = 'sandbox' | 'config' | 'metrics' | 'items' | 'reports' | 'failures' | 'users';
+
+const TAB_ORDER: AdminTab[] = ['sandbox', 'config', 'metrics', 'items', 'reports', 'failures', 'users'];
 
 export default function AdminScreen() {
   const { isAdmin, language, t } = useAuth();
@@ -32,8 +52,21 @@ export default function AdminScreen() {
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
 
-  const [tab, setTab] = useState<AdminTab>('metrics');
+  const [tab, setTab] = useState<AdminTab>('sandbox');
   const [loading, setLoading] = useState(false);
+
+  // Sandbox state
+  const [sandboxMode, setSandboxMode] = useState<Mode>('1v1');
+  const [sandboxCats, setSandboxCats] = useState<Category[]>(() => [...ALL_CATEGORIES]);
+  const [startingSandbox, setStartingSandbox] = useState(false);
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
+
+  // Live config state
+  const [configs, setConfigs] = useState<AdminConfigItem[]>([]);
+  const [draftConfig, setDraftConfig] = useState<Record<string, string>>({});
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+
+  // Existing admin tabs state
   const [items, setItems] = useState<AdminItem[]>([]);
   const [reports, setReports] = useState<AdminReport[]>([]);
   const [failures, setFailures] = useState<AdminVerificationFailure[]>([]);
@@ -42,10 +75,20 @@ export default function AdminScreen() {
   const [userSearch, setUserSearch] = useState('');
 
   const loadTab = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!isAdmin || tab === 'sandbox') return;
     setLoading(true);
     try {
       switch (tab) {
+        case 'config': {
+          const list = (await adminListConfig()) ?? [];
+          setConfigs(list);
+          const drafts: Record<string, string> = {};
+          for (const item of list) {
+            drafts[item.key] = String(item.value ?? '');
+          }
+          setDraftConfig(drafts);
+          break;
+        }
         case 'items':
           setItems((await adminListItems()) ?? []);
           break;
@@ -70,11 +113,57 @@ export default function AdminScreen() {
   }, [isAdmin, tab, userSearch, language, showToast]);
 
   useEffect(() => {
+    if (tab === 'sandbox') return;
     const tId = setTimeout(() => {
       void loadTab();
     }, 0);
     return () => clearTimeout(tId);
-  }, [loadTab]);
+  }, [loadTab, tab]);
+
+  const toggleSandboxCat = (cat: Category) => {
+    setSandboxCats((prev) => {
+      if (prev.includes(cat)) {
+        if (prev.length <= 1) return prev;
+        return prev.filter((c) => c !== cat);
+      }
+      return [...prev, cat];
+    });
+  };
+
+  const handleStartSandbox = async () => {
+    setStartingSandbox(true);
+    try {
+      const catsArg =
+        sandboxCats.length > 0 && sandboxCats.length < ALL_CATEGORIES.length
+          ? sandboxCats
+          : undefined;
+      const res = await adminCreateSandboxMatch(sandboxMode, catsArg);
+      router.push({ pathname: '/match/[id]', params: { id: res.match_id } });
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setStartingSandbox(false);
+    }
+  };
+
+  const handleSaveConfig = async (key: string) => {
+    const raw = (draftConfig[key] ?? '').trim();
+    const num = Number(raw);
+    if (!Number.isFinite(num)) {
+      showToast(t('common.error'), 'error');
+      return;
+    }
+    setSavingKey(key);
+    try {
+      await adminUpdateConfig(key, num);
+      showToast(t('admin.configSaved'), 'success');
+      await loadTab();
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setSavingKey(null);
+    }
+  };
 
   if (!isAdmin) {
     return (
@@ -95,14 +184,21 @@ export default function AdminScreen() {
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </Pressable>
-        <Text allowFontScaling style={styles.navTitle}>
-          {t('admin.title')}
-        </Text>
+        <View style={styles.navTitleWrap}>
+          <Text allowFontScaling style={styles.navTitle}>
+            {t('admin.title')}
+          </Text>
+          <AdminBadge compact />
+        </View>
         <View style={styles.spacer} />
       </View>
 
-      <View style={styles.tabs}>
-        {(['metrics', 'items', 'reports', 'failures', 'users'] as AdminTab[]).map((k) => (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.tabsScroll}
+      >
+        {TAB_ORDER.map((k) => (
           <Pressable
             key={k}
             onPress={() => setTab(k)}
@@ -113,23 +209,177 @@ export default function AdminScreen() {
             </Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
 
-      {loading ? (
-        <LoadingState label={t('common.loading')} />
+      {/* TAB 1: SANDBOX (DEFAULT) */}
+      {tab === 'sandbox' ? (
+        <>
+          <Card accentColor={colors.neonLime} style={styles.sandboxCard}>
+            <Text allowFontScaling style={styles.sectionLabel}>
+              {t('admin.sandboxTitle')}
+            </Text>
+            <Text allowFontScaling style={styles.sandboxDesc}>
+              {t('admin.sandboxDesc')}
+            </Text>
+
+            <Text allowFontScaling style={styles.subLabel}>
+              {t('admin.sandboxMode')}
+            </Text>
+            <View style={styles.modeGrid}>
+              {MODE_LIST.map((m) => {
+                const active = sandboxMode === m.id;
+                return (
+                  <Pressable
+                    key={m.id}
+                    onPress={() => setSandboxMode(m.id)}
+                    style={[styles.modePill, active && styles.modePillActive]}
+                  >
+                    <Text allowFontScaling={false} style={styles.modeIcon}>
+                      {m.icon}
+                    </Text>
+                    <Text
+                      allowFontScaling={false}
+                      style={[styles.modeText, active && styles.modeTextActive]}
+                    >
+                      {t(m.labelKey)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.catHeader}>
+              <Text allowFontScaling style={styles.subLabel}>
+                {t('admin.sandboxCategories')}
+              </Text>
+              <Pressable
+                onPress={() => setSandboxCats([...ALL_CATEGORIES])}
+                style={styles.resetChip}
+              >
+                <Text allowFontScaling style={styles.resetChipText}>
+                  {t('lobby.categoriesReset')}
+                </Text>
+              </Pressable>
+            </View>
+            <View style={styles.catWrap}>
+              {ALL_CATEGORIES.map((cat) => {
+                const active = sandboxCats.includes(cat);
+                return (
+                  <Pressable
+                    key={cat}
+                    onPress={() => toggleSandboxCat(cat)}
+                    style={[styles.catChip, active && styles.catChipActive]}
+                  >
+                    <CategoryArtwork category={cat} size={14} showFrame={false} />
+                    <Text
+                      allowFontScaling
+                      style={[styles.catChipText, active && styles.catChipTextActive]}
+                    >
+                      {t(`categories.${cat}`)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Button
+              title={t('admin.sandboxStart')}
+              size="xl"
+              loading={startingSandbox}
+              leftIcon={<Ionicons name="flask" size={22} color={colors.inkOnLime} />}
+              onPress={() => void handleStartSandbox()}
+              style={styles.sandboxBtn}
+            />
+          </Card>
+
+          <Card style={styles.colCard}>
+            <Text allowFontScaling style={styles.sectionLabel}>
+              {t('admin.quickLinks')}
+            </Text>
+            <View style={styles.quickRow}>
+              <Button
+                title={t('admin.openDaily')}
+                variant="blue"
+                size="md"
+                leftIcon={<Ionicons name="flame" size={18} color={colors.pureWhite} />}
+                onPress={() => router.push('/daily')}
+                style={styles.flex}
+              />
+              <Button
+                title={t('admin.openTheme')}
+                variant="secondary"
+                size="md"
+                leftIcon={<Ionicons name="color-palette-outline" size={18} color={colors.neonLime} />}
+                onPress={() => setThemePickerOpen(true)}
+                style={styles.flex}
+              />
+            </View>
+          </Card>
+        </>
       ) : null}
 
-      {!loading && tab === 'metrics' && metrics ? (
-        <View style={styles.grid}>
-          {Object.entries(metrics).map(([k, v]) => (
-            <Card key={k} style={styles.metricBox}>
-              <Text allowFontScaling style={styles.metricVal}>{String(v ?? '—')}</Text>
-              <Text allowFontScaling style={styles.metricKey}>{k}</Text>
+      {loading ? <LoadingState label={t('common.loading')} /> : null}
+
+      {/* TAB 2: LIVE GAME CONFIG */}
+      {!loading && tab === 'config' ? (
+        <View style={styles.configList}>
+          <Card style={styles.colCard}>
+            <Text allowFontScaling style={styles.sectionLabel}>
+              {t('admin.configTitle')}
+            </Text>
+            <Text allowFontScaling style={styles.sandboxDesc}>
+              {t('admin.configDesc')}
+            </Text>
+          </Card>
+          {configs.map((cfg) => (
+            <Card key={cfg.key} style={styles.configCard}>
+              <View style={styles.flex}>
+                <Text allowFontScaling style={styles.rowTitle}>
+                  {cfg.key}
+                </Text>
+                {cfg.description ? (
+                  <Text allowFontScaling style={styles.rowSub}>
+                    {cfg.description}
+                  </Text>
+                ) : null}
+              </View>
+              <TextInput
+                value={draftConfig[cfg.key] ?? ''}
+                onChangeText={(v) =>
+                  setDraftConfig((prev) => ({ ...prev, [cfg.key]: v }))
+                }
+                keyboardType="decimal-pad"
+                style={styles.configInput}
+                placeholderTextColor={colors.textMuted}
+              />
+              <Button
+                title={t('common.save')}
+                size="sm"
+                loading={savingKey === cfg.key}
+                onPress={() => void handleSaveConfig(cfg.key)}
+              />
             </Card>
           ))}
         </View>
       ) : null}
 
+      {/* TAB 3: METRICS */}
+      {!loading && tab === 'metrics' && metrics ? (
+        <View style={styles.grid}>
+          {Object.entries(metrics).map(([k, v]) => (
+            <Card key={k} style={styles.metricBox}>
+              <Text allowFontScaling style={styles.metricVal}>
+                {String(v ?? '—')}
+              </Text>
+              <Text allowFontScaling style={styles.metricKey}>
+                {k}
+              </Text>
+            </Card>
+          ))}
+        </View>
+      ) : null}
+
+      {/* TAB 4: ITEMS */}
       {!loading && tab === 'items'
         ? items.map((it) => {
             const active = it.active ?? it.is_active ?? true;
@@ -137,7 +387,9 @@ export default function AdminScreen() {
               <Card key={it.id} style={styles.rowCard}>
                 <Text style={styles.emoji}>{it.icon}</Text>
                 <View style={styles.flex}>
-                  <Text allowFontScaling style={styles.rowTitle}>{it.name_en}</Text>
+                  <Text allowFontScaling style={styles.rowTitle}>
+                    {it.name_en}
+                  </Text>
                   <Text allowFontScaling style={styles.rowSub}>
                     {it.name_ru} · {it.category} · {it.difficulty}
                   </Text>
@@ -155,12 +407,17 @@ export default function AdminScreen() {
           })
         : null}
 
+      {/* TAB 5: REPORTS */}
       {!loading && tab === 'reports'
         ? reports.map((r) => (
             <Card key={r.id} style={styles.colCard}>
-              <Text allowFontScaling style={styles.rowTitle}>{r.reason}</Text>
+              <Text allowFontScaling style={styles.rowTitle}>
+                {r.reason}
+              </Text>
               {r.details ? (
-                <Text allowFontScaling style={styles.rowSub}>{r.details}</Text>
+                <Text allowFontScaling style={styles.rowSub}>
+                  {r.details}
+                </Text>
               ) : null}
               <View style={styles.btnRow}>
                 <Button
@@ -181,10 +438,13 @@ export default function AdminScreen() {
           ))
         : null}
 
+      {/* TAB 6: AI FAILURES */}
       {!loading && tab === 'failures'
         ? failures.map((f) => (
             <Card key={f.id} style={styles.colCard}>
-              <Text allowFontScaling style={styles.rowTitle}>{f.reason_code}</Text>
+              <Text allowFontScaling style={styles.rowTitle}>
+                {f.reason_code}
+              </Text>
               <Text allowFontScaling style={styles.rowSub}>
                 {f.item_name ?? '—'} · detected: {f.detected_object ?? '—'} · {f.provider ?? '—'}
               </Text>
@@ -192,6 +452,7 @@ export default function AdminScreen() {
           ))
         : null}
 
+      {/* TAB 7: USERS */}
       {tab === 'users' ? (
         <TextInput
           value={userSearch}
@@ -208,7 +469,9 @@ export default function AdminScreen() {
             return (
               <Card key={u.id} style={styles.rowCard}>
                 <View style={styles.flex}>
-                  <Text allowFontScaling style={styles.rowTitle}>@{u.username}</Text>
+                  <Text allowFontScaling style={styles.rowTitle}>
+                    @{u.username}
+                  </Text>
                   <Text allowFontScaling style={styles.rowSub}>
                     {u.display_name} · {u.rating}
                   </Text>
@@ -223,6 +486,11 @@ export default function AdminScreen() {
             );
           })
         : null}
+
+      <ThemePickerModal
+        visible={themePickerOpen}
+        onClose={() => setThemePickerOpen(false)}
+      />
     </Screen>
   );
 }
@@ -245,20 +513,154 @@ const makeStyles = (c: PaletteColors) => ({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
+  navTitleWrap: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.xs,
+  },
   navTitle: { color: c.textPrimary, fontSize: 16, fontWeight: '900' as const, letterSpacing: 1 },
   spacer: { width: 40 },
-  tabs: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: spacing.xs },
+  tabsScroll: {
+    flexDirection: 'row' as const,
+    gap: spacing.xs,
+    paddingVertical: 2,
+  },
   tabBtn: {
     backgroundColor: c.surface,
     borderRadius: radius.full,
     borderWidth: 1,
     borderColor: c.surfaceBorder,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   tabActive: { backgroundColor: c.neonLime, borderColor: c.neonLime },
   tabText: { color: c.textSecondary, fontSize: 12, fontWeight: '800' as const },
   tabTextActive: { color: c.inkOnLime },
+  sectionLabel: {
+    color: c.neonLime,
+    fontSize: 12,
+    fontWeight: '900' as const,
+    letterSpacing: 1,
+  },
+  subLabel: {
+    color: c.textSecondary,
+    fontSize: 11,
+    fontWeight: '900' as const,
+    letterSpacing: 0.8,
+    marginTop: spacing.xs,
+  },
+  sandboxCard: {
+    gap: spacing.sm,
+    padding: spacing.lg,
+  },
+  sandboxDesc: {
+    color: c.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  modeGrid: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: spacing.xs,
+  },
+  modePill: {
+    width: '48.5%' as const,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: radius.md,
+    backgroundColor: c.surface2,
+    borderWidth: 1.5,
+    borderColor: c.surfaceBorder,
+  },
+  modePillActive: {
+    borderColor: c.neonLime,
+    backgroundColor: c.primarySoft,
+  },
+  modeIcon: { fontSize: 16 },
+  modeText: { color: c.textSecondary, fontSize: 13, fontWeight: '900' as const },
+  modeTextActive: { color: c.neonLime },
+  catHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    marginTop: spacing.xs,
+  },
+  resetChip: {
+    backgroundColor: c.surface2,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+  },
+  resetChipText: {
+    color: c.neonLime,
+    fontSize: 11,
+    fontWeight: '800' as const,
+  },
+  catWrap: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: spacing.xs,
+  },
+  catChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
+    backgroundColor: c.surface2,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    opacity: 0.55,
+  },
+  catChipActive: {
+    opacity: 1,
+    borderColor: c.neonLime,
+    backgroundColor: c.primarySoft,
+  },
+  catChipText: {
+    color: c.textSecondary,
+    fontSize: 11,
+    fontWeight: '700' as const,
+  },
+  catChipTextActive: {
+    color: c.textPrimary,
+    fontWeight: '800' as const,
+  },
+  sandboxBtn: {
+    marginTop: spacing.sm,
+  },
+  quickRow: {
+    flexDirection: 'row' as const,
+    gap: spacing.sm,
+  },
+  configList: {
+    gap: spacing.sm,
+  },
+  configCard: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.sm,
+    padding: spacing.md,
+  },
+  configInput: {
+    width: 78,
+    backgroundColor: c.surface2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    color: c.textPrimary,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 14,
+    fontWeight: '800' as const,
+    textAlign: 'center' as const,
+  },
   grid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: spacing.sm },
   metricBox: { width: '48%' as const, alignItems: 'center' as const, gap: 4 },
   metricVal: { color: c.neonLime, fontSize: 22, fontWeight: '900' as const },

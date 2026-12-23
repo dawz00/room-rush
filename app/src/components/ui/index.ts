@@ -1,6 +1,8 @@
+export { AdminBadge } from './AdminBadge';
 export { Avatar } from './Avatar';
 export { Button } from './Button';
 export { Card } from './Card';
+export { ALL_CATEGORIES, CategoryArtwork, getCategoryAccent } from './CategoryArtwork';
 export { EmptyState } from './EmptyState';
 export { ItemCard } from './ItemCard';
 export { LoadingState, Skeleton } from './Loading';

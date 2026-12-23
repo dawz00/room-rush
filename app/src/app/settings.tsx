@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   Switch,
@@ -234,6 +235,26 @@ export default function SettingsScreen() {
           </View>
         </Pressable>
       </Card>
+
+      {Platform.OS === 'web' ? (
+        <Card accentColor={colors.electricBlue} style={styles.card}>
+          <View style={styles.pwaHeader}>
+            <Ionicons name="phone-portrait-outline" size={18} color={colors.electricBlue} />
+            <Text allowFontScaling style={[styles.sectionLabel, { color: colors.electricBlue }]}>
+              {t('settings.pwaSection')}
+            </Text>
+          </View>
+          <Text allowFontScaling style={styles.pwaTitle}>
+            {t('settings.pwaTitle')}
+          </Text>
+          <Text allowFontScaling style={styles.hint}>
+            {t('settings.pwaBody')}
+          </Text>
+          <Text allowFontScaling style={styles.pwaHint}>
+            {t('settings.pwaIosHint')}
+          </Text>
+        </Card>
+      ) : null}
 
       <Card style={styles.card}>
         <Text allowFontScaling style={styles.sectionLabel}>
@@ -498,4 +519,20 @@ const makeStyles = (c: PaletteColors) => ({
     borderBottomColor: c.surfaceBorder,
   },
   linkText: { color: c.textPrimary, fontSize: 14, fontWeight: '700' as const },
+  pwaHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
+  },
+  pwaTitle: {
+    color: c.textPrimary,
+    fontSize: 14,
+    fontWeight: '800' as const,
+  },
+  pwaHint: {
+    color: c.textSecondary,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600' as const,
+  },
 });

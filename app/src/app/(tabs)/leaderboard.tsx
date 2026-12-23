@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Avatar, EmptyState, RankBadge, Screen } from '@/components/ui';
+import { AdminBadge, Avatar, EmptyState, RankBadge, Screen } from '@/components/ui';
 import { getLeaderboard, getMyRank } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import type { LeaderRow } from '@/lib/types';
@@ -81,9 +81,12 @@ export default function LeaderboardScreen() {
       </Text>
       <Avatar avatarKey={item.avatar} size={38} />
       <View style={styles.meta}>
-        <Text allowFontScaling numberOfLines={1} style={styles.name}>
-          {item.display_name || item.username}
-        </Text>
+        <View style={styles.nameRow}>
+          <Text allowFontScaling numberOfLines={1} style={styles.name}>
+            {item.display_name || item.username}
+          </Text>
+          {item.is_admin ? <AdminBadge compact /> : null}
+        </View>
         <Text allowFontScaling numberOfLines={1} style={styles.handle}>
           @{item.username} · {t('leaderboard.winsShort', { count: item.wins })}
         </Text>
@@ -247,10 +250,16 @@ const makeStyles = (c: PaletteColors) => ({
     flex: 1,
     gap: 1,
   },
+  nameRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
+  },
   name: {
     color: c.textPrimary,
     fontSize: 15,
     fontWeight: '800' as const,
+    flexShrink: 1,
   },
   handle: {
     color: c.textSecondary,
