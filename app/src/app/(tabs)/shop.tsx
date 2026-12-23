@@ -552,12 +552,8 @@ export default function ShopTabScreen() {
           </View>
         </View>
 
-        {/* 5 Scrollable Slot Tabs */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
-        >
+        {/* 6 Category Tabs — crisp 3×2 grid (NO horizontal scrolling!) */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {(
             [
               { id: 'avatar' as const, label: language === 'ru' ? 'Аватарки' : 'Avatars', icon: '😎' },
@@ -574,10 +570,12 @@ export default function ShopTabScreen() {
                 key={tab.id}
                 onPress={() => setSlot(tab.id)}
                 style={{
+                  width: '31.8%',
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: 5,
-                  paddingHorizontal: 12,
+                  justifyContent: 'center',
+                  gap: 4,
+                  paddingHorizontal: 6,
                   paddingVertical: 8,
                   borderRadius: radius.md,
                   borderWidth: 1,
@@ -590,28 +588,25 @@ export default function ShopTabScreen() {
                 <Text
                   allowFontScaling={false}
                   numberOfLines={1}
-                  style={[styles.segText, active && styles.segTextActive]}
+                  adjustsFontSizeToFit
+                  style={[styles.segText, active && styles.segTextActive, { flexShrink: 1 }]}
                 >
                   {tab.label}
                 </Text>
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
 
-        {/* Rarity Filter Chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 6, paddingTop: 2 }}
-        >
+        {/* Rarity Filter Chips — single clean full-width row (NO horizontal scrolling!) */}
+        <View style={{ flexDirection: 'row', gap: 5 }}>
           {(
             [
               { id: 'all' as const, label: language === 'ru' ? 'Все' : 'All', color: colors.textSecondary },
-              { id: 'common' as const, label: language === 'ru' ? 'Обычные' : 'Common', color: RARITY_META.common.color },
-              { id: 'rare' as const, label: language === 'ru' ? 'Редкие' : 'Rare', color: RARITY_META.rare.color },
+              { id: 'common' as const, label: language === 'ru' ? 'Обыч.' : 'Comm.', color: RARITY_META.common.color },
+              { id: 'rare' as const, label: language === 'ru' ? 'Редк.' : 'Rare', color: RARITY_META.rare.color },
               { id: 'epic' as const, label: language === 'ru' ? 'Эпик' : 'Epic', color: RARITY_META.epic.color },
-              { id: 'legendary' as const, label: language === 'ru' ? 'Легенда' : 'Legend', color: RARITY_META.legendary.color },
+              { id: 'legendary' as const, label: language === 'ru' ? 'Лег.' : 'Leg.', color: RARITY_META.legendary.color },
             ]
           ).map((chip) => {
             const active = rarityFilter === chip.id;
@@ -620,7 +615,10 @@ export default function ShopTabScreen() {
                 key={chip.id}
                 onPress={() => setRarityFilter(chip.id)}
                 style={{
-                  paddingHorizontal: 10,
+                  flex: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: 4,
                   paddingVertical: 5,
                   borderRadius: radius.full,
                   borderWidth: 1,
@@ -630,6 +628,7 @@ export default function ShopTabScreen() {
               >
                 <Text
                   allowFontScaling={false}
+                  numberOfLines={1}
                   style={{
                     fontSize: 11,
                     fontWeight: '800',
@@ -641,7 +640,7 @@ export default function ShopTabScreen() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
       </View>
 
       {/* Scrollable 2-Column Grid */}
