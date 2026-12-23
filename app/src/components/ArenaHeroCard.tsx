@@ -117,6 +117,94 @@ export const ARENA_ORDER: RankTier[] = [
   'master',
 ];
 
+export const TRAINING_ARENA: ArenaTheme = {
+  tier: 'rookie',
+  arenaNum: 0,
+  icon: '🧪',
+  nameRu: 'Тренировочный полигон',
+  nameEn: 'Training Camp',
+  accent: '#A3E635',
+  accentSoft: 'rgba(163,230,53,0.18)',
+  bgStart: '#1D2B1E',
+  bgEnd: '#101A13',
+  pattern: 'grid',
+};
+
+export const CUSTOM_ARENAS: Record<string, ArenaTheme> = {
+  arena_cyber: {
+    tier: 'platinum',
+    arenaNum: 0,
+    icon: '⚡',
+    nameRu: 'Кибер-сетка',
+    nameEn: 'Cyber Grid',
+    accent: '#22D3EE',
+    accentSoft: 'rgba(34,211,238,0.20)',
+    bgStart: '#0D2638',
+    bgEnd: '#091522',
+    pattern: 'grid',
+  },
+  arena_lava: {
+    tier: 'gold',
+    arenaNum: 0,
+    icon: '🌋',
+    nameRu: 'Лавовый пол',
+    nameEn: 'Lava Floor',
+    accent: '#FF5E3A',
+    accentSoft: 'rgba(255,94,58,0.22)',
+    bgStart: '#3A1712',
+    bgEnd: '#1E0B0A',
+    pattern: 'rays',
+  },
+  arena_sakura: {
+    tier: 'silver',
+    arenaNum: 0,
+    icon: '🌸',
+    nameRu: 'Сакура',
+    nameEn: 'Sakura Room',
+    accent: '#FF7EB6',
+    accentSoft: 'rgba(255,126,182,0.20)',
+    bgStart: '#351D2B',
+    bgEnd: '#1E1019',
+    pattern: 'arcs',
+  },
+  arena_galaxy: {
+    tier: 'diamond',
+    arenaNum: 0,
+    icon: '🌌',
+    nameRu: 'Галактика',
+    nameEn: 'Galaxy Loft',
+    accent: '#A78BFA',
+    accentSoft: 'rgba(167,139,250,0.22)',
+    bgStart: '#1E173B',
+    bgEnd: '#0D0B1F',
+    pattern: 'diamond',
+  },
+  arena_vault: {
+    tier: 'master',
+    arenaNum: 0,
+    icon: '🏛️',
+    nameRu: 'Золотой сейф',
+    nameEn: 'Gold Vault',
+    accent: '#FBBF24',
+    accentSoft: 'rgba(251,191,36,0.22)',
+    bgStart: '#36270B',
+    bgEnd: '#1A1306',
+    pattern: 'chevron',
+  },
+};
+
+export function resolveArenaTheme(
+  tier: RankTier,
+  equippedArena?: string | null,
+  isTraining = false
+): { theme: ArenaTheme; isCustom: boolean; isTraining: boolean } {
+  if (isTraining) return { theme: TRAINING_ARENA, isCustom: false, isTraining: true };
+  if (equippedArena && CUSTOM_ARENAS[equippedArena]) {
+    return { theme: CUSTOM_ARENAS[equippedArena], isCustom: true, isTraining: false };
+  }
+  return { theme: ARENA_THEMES[tier] ?? ARENA_THEMES.bronze, isCustom: false, isTraining: false };
+}
+
 function ArenaBackdrop({ arena }: { arena: ArenaTheme }) {
   const stroke = arena.accent;
   return (
@@ -199,6 +287,8 @@ function ArenaBackdrop({ arena }: { arena: ArenaTheme }) {
 interface ArenaHeroCardProps {
   rating: number;
   language: Language;
+  equippedArena?: string | null;
+  isTraining?: boolean;
   previewTier?: RankTier | null;
   showAdminSwitcher?: boolean;
   onStepPreview?: (delta: -1 | 1) => void;
@@ -208,6 +298,8 @@ interface ArenaHeroCardProps {
 export const ArenaHeroCard = React.memo(function ArenaHeroCard({
   rating,
   language,
+  equippedArena,
+  isTraining = false,
   previewTier,
   showAdminSwitcher = false,
   onStepPreview,
@@ -216,7 +308,12 @@ export const ArenaHeroCard = React.memo(function ArenaHeroCard({
   const styles = useThemedStyles(makeStyles);
   const prog = getDivisionProgress(rating);
   const activeTier = previewTier ?? prog.tier;
-  const arena = ARENA_THEMES[activeTier] ?? ARENA_THEMES.bronze;
+  const resolved = resolveArenaTheme(
+    activeTier,
+    previewTier ? null : equippedArena,
+    isTraining && !previewTier
+  );
+  const arena = resolved.theme;
   const isRu = language === 'ru';
 
   return (
@@ -238,11 +335,15 @@ export const ArenaHeroCard = React.memo(function ArenaHeroCard({
         <View style={styles.textCol}>
           <View style={styles.kickerRow}>
             <Text allowFontScaling={false} style={[styles.kicker, { color: arena.accent }]}>
-              {isRu ? `АРЕНА ${arena.arenaNum}` : `ARENA ${arena.arenaNum}`}
+              {resolved.isTraining
+                ? isRu ? 'АРЕНА 0 · ОБУЧЕНИЕ' : 'ARENA 0 · TRAINING'
+                : resolved.isCustom
+                  ? isRu ? 'КАСТОМНАЯ АРЕНА' : 'CUSTOM ARENA'
+                  : isRu ? `АРЕНА ${arena.arenaNum}` : `ARENA ${arena.arenaNum}`}
               {previewTier ? (isRu ? ' · ПРЕВЬЮ' : ' · PREVIEW') : ''}
             </Text>
             <Text allowFontScaling={false} style={styles.ratingText}>
-              {rating} MMR
+              {resolved.isTraining ? (isRu ? '1 МАТЧ' : '1 MATCH') : `${rating} MMR`}
             </Text>
           </View>
 

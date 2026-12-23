@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { ARENA_ORDER, ARENA_THEMES, ArenaHeroCard } from '@/components/ArenaHeroCard';
+import { ARENA_ORDER, ArenaHeroCard, resolveArenaTheme } from '@/components/ArenaHeroCard';
 import { HOW_TO_PLAY_KEY, HowToPlayModal } from '@/components/HowToPlayModal';
 import { InstallAppBanner, InstallGuideModal } from '@/components/InstallAppBanner';
 import { ModePickerModal } from '@/components/ModePickerModal';
@@ -31,9 +31,11 @@ import {
   getMyInvites,
   joinLobby,
   respondInvite,
+  startBotMatch,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import { getDivisionProgress } from '@/lib/gameRules';
+import { useProgressionUnlocked } from '@/lib/progression';
 import { useUserRealtime } from '@/lib/realtime';
 import type { Category, Invite, MatchHistoryRow, Mode, RankTier } from '@/lib/types';
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
@@ -59,6 +61,8 @@ export default function HomeScreen() {
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [ranksOpen, setRanksOpen] = useState(false);
   const [previewTier, setPreviewTier] = useState<RankTier | null>(null);
+  const [startingFirstBot, setStartingFirstBot] = useState(false);
+  const unlocked = useProgressionUnlocked(profile, showAdminUI);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [friendsModalOpen, setFriendsModalOpen] = useState(false);
@@ -376,9 +380,11 @@ export default function HomeScreen() {
           setPreviewTier(nextTier === curTier ? null : nextTier);
         };
         return (
-          <ArenaHeroCard
+            <ArenaHeroCard
             rating={curRating}
             language={language}
+            equippedArena={profile?.equipped_arena}
+            isTraining={!unlocked}
             previewTier={showAdminUI ? previewTier : null}
             showAdminSwitcher={showAdminUI}
             onStepPreview={handleStepPreview}
@@ -472,48 +478,85 @@ export default function HomeScreen() {
         {(() => {
           const curTier = getDivisionProgress(profile?.rating ?? 1000).tier;
           const displayTier = showAdminUI && previewTier ? previewTier : curTier;
-          const activeArena = ARENA_THEMES[displayTier] ?? ARENA_THEMES.bronze;
+          const resolved = resolveArenaTheme(
+            displayTier,
+            previewTier ? null : profile?.equipped_arena,
+            !unlocked && !previewTier
+          );
+          const activeArena = resolved.theme;
+
+          const handleFirstBotMatch = async () => {
+            if (startingFirstBot) return;
+            setStartingFirstBot(true);
+            try {
+              const res = await startBotMatch('1v1');
+              router.replace({ pathname: '/match/[id]', params: { id: res.match_id } });
+            } catch (err) {
+              setStartingFirstBot(false);
+              showToast(getFriendlyError(err, language), 'error');
+            }
+          };
+
           return (
             <>
               <Text allowFontScaling style={[styles.heroKicker, { color: activeArena.accent }]}>
                 {APP_NAME} · {activeArena.icon}{' '}
                 {(language === 'ru' ? activeArena.nameRu : activeArena.nameEn).toUpperCase()}
               </Text>
-              <View style={styles.modeBadgesRow}>
-                {(['1v1', '2v2', 'ffa3', 'ffa4'] as Mode[]).map((m) => {
-                  const active = m === selectedMode;
-                  return (
-                    <Pressable
-                      key={m}
-                      onPress={() => {
-                        setSelectedMode(m);
-                        setLobbyMode(m);
-                      }}
-                      style={({ pressed }) => [
-                        styles.modeChip,
-                        active && styles.modeChipPrimary,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      {active ? (
-                        <Ionicons name="checkmark" size={12} color={colors.inkOnLime} />
-                      ) : null}
-                      <Text
-                        allowFontScaling={false}
-                        style={[styles.modeChipText, active && styles.modeChipTextPrimary]}
+              {!unlocked ? (
+                <Text allowFontScaling style={{ color: colors.textSecondary, fontSize: 12, textAlign: 'center', marginBottom: 4 }}>
+                  {language === 'ru'
+                    ? 'Сыграй 1 быстрый матч с ботом, чтобы открыть Магазин, Ранги и Клубы!'
+                    : 'Play 1 quick match vs bot to unlock Shop, Ranks & Clubs!'}
+                </Text>
+              ) : (
+                <View style={styles.modeBadgesRow}>
+                  {(['1v1', '2v2', 'ffa3', 'ffa4'] as Mode[]).map((m) => {
+                    const active = m === selectedMode;
+                    return (
+                      <Pressable
+                        key={m}
+                        onPress={() => {
+                          setSelectedMode(m);
+                          setLobbyMode(m);
+                        }}
+                        style={({ pressed }) => [
+                          styles.modeChip,
+                          active && styles.modeChipPrimary,
+                          pressed && styles.pressed,
+                        ]}
                       >
-                        {t(`modes.${m}Short`)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+                        {active ? (
+                          <Ionicons name="checkmark" size={12} color={colors.inkOnLime} />
+                        ) : null}
+                        <Text
+                          allowFontScaling={false}
+                          style={[styles.modeChipText, active && styles.modeChipTextPrimary]}
+                        >
+                          {t(`modes.${m}Short`)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
 
               <Button
-                title={t('home.playNow')}
-                subtitle={`${t('home.playNowSub')} · ${t(`modes.${selectedMode}Short`)}`}
+                title={
+                  !unlocked
+                    ? language === 'ru' ? '🧪 ПЕРВЫЙ МАТЧ (С БОТОМ)' : '🧪 FIRST MATCH (VS BOT)'
+                    : t('home.playNow')
+                }
+                subtitle={
+                  !unlocked
+                    ? language === 'ru' ? 'Тренировочная арена · без рейтинга' : 'Training Camp · unranked'
+                    : `${t('home.playNowSub')} · ${t(`modes.${selectedMode}Short`)}`
+                }
                 size="xl"
-                onPress={() => handleStartMatchmaking(selectedMode)}
+                loading={startingFirstBot}
+                onPress={() =>
+                  !unlocked ? void handleFirstBotMatch() : handleStartMatchmaking(selectedMode)
+                }
                 leftIcon={<Ionicons name="flash" size={28} color={colors.inkOnLime} />}
                 style={{
                   ...styles.playBtn,

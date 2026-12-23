@@ -23,6 +23,7 @@ import {
 import { useAuth } from '@/lib/authContext';
 import { playSound } from '@/lib/feedback';
 import { formatDuration, formatElapsedMs, formatRatingDelta } from '@/lib/gameRules';
+import { markFirstGameDone } from '@/lib/progression';
 import { useMatchRealtime } from '@/lib/realtime';
 import type { HeadToHead, MatchState, ReactionCode } from '@/lib/types';
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
@@ -55,6 +56,7 @@ export default function ResultScreen() {
     try {
       const next = await getMatchState(id);
       setState(next);
+      markFirstGameDone();
     } catch (err) {
       showToast(getFriendlyError(err, language), 'error');
     }

@@ -47,6 +47,7 @@ export interface Profile {
   equipped_pet_tint?: string | null;
   equipped_hat?: string | null;
   equipped_hand?: string | null;
+  equipped_arena?: string | null;
   unlocked_cosmetics?: string[];
   tags?: PlayerTag[];
   settings: ProfileSettings;
@@ -442,7 +443,7 @@ export interface DailyQuest {
 
 export interface CosmeticItem {
   code: string;
-  slot: 'avatar' | 'frame' | 'title' | 'pet' | 'hat' | 'hand';
+  slot: 'avatar' | 'frame' | 'title' | 'pet' | 'hat' | 'hand' | 'arena';
   name_en: string;
   name_ru: string;
   description_en: string;

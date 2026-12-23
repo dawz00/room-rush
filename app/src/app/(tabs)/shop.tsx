@@ -24,7 +24,7 @@ import { playSound, triggerHaptic } from '@/lib/feedback';
 import type { CosmeticItem, DailyGiftStatus } from '@/lib/types';
 import { AVATAR_MAP, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
-type ShopSlot = 'avatar' | 'hat' | 'hand' | 'pet' | 'frame' | 'title';
+type ShopSlot = 'avatar' | 'hat' | 'hand' | 'pet' | 'frame' | 'title' | 'arena';
 type ShopRarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 const RARITY_ORDER: Record<ShopRarity, number> = {
@@ -605,6 +605,29 @@ export default function ShopTabScreen() {
               })}
             </View>
           ))}
+          <Pressable
+            onPress={() => setSlot('arena')}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              paddingVertical: 8,
+              borderRadius: radius.md,
+              borderWidth: 1,
+              borderBottomWidth: 3,
+              borderColor: slot === 'arena' ? colors.neonLime : colors.surfaceBorder,
+              backgroundColor: slot === 'arena' ? colors.neonLime : colors.surface,
+            }}
+          >
+            <Text style={{ fontSize: 14 }}>🏟️</Text>
+            <Text
+              allowFontScaling={false}
+              style={[styles.segText, slot === 'arena' && styles.segTextActive]}
+            >
+              {language === 'ru' ? 'Арены (скины главного экрана)' : 'Arenas (Home skins)'}
+            </Text>
+          </Pressable>
         </View>
 
         {/* Rarity Filter Chips — single clean full-width row (NO horizontal scrolling!) */}

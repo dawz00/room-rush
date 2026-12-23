@@ -2,12 +2,30 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
+import { useToast } from '@/components/ui';
 import { useAuth } from '@/lib/authContext';
+import { useProgressionUnlocked } from '@/lib/progression';
 import { useAppTheme } from '@/theme';
 
 export default function TabsLayout() {
-  const { t, language } = useAuth();
+  const { profile, showAdminUI, t, language } = useAuth();
+  const { showToast } = useToast();
   const { colors } = useAppTheme();
+  const unlocked = useProgressionUnlocked(profile, showAdminUI);
+
+  const lockedListener = {
+    tabPress: (e: { preventDefault: () => void }) => {
+      if (!unlocked) {
+        e.preventDefault();
+        showToast(
+          language === 'ru'
+            ? '🔒 Сыграй 1 матч, чтобы открыть этот раздел!'
+            : '🔒 Play 1 match to unlock this tab!',
+          'info'
+        );
+      }
+    },
+  };
 
   return (
     <Tabs
@@ -32,23 +50,29 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="shop"
+        listeners={lockedListener}
         options={{
           title: t('tabs.shop'),
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
-              name={focused ? 'storefront' : 'storefront-outline'}
-              size={size}
-              color={typeof color === 'string' ? color : colors.textMuted}
+              name={!unlocked ? 'lock-closed' : focused ? 'storefront' : 'storefront-outline'}
+              size={!unlocked ? size - 3 : size}
+              color={!unlocked ? colors.textMuted : typeof color === 'string' ? color : colors.textMuted}
             />
           ),
         }}
       />
       <Tabs.Screen
         name="leaderboard"
+        listeners={lockedListener}
         options={{
           title: t('tabs.leaderboard'),
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="trophy" size={size} color={typeof color === 'string' ? color : colors.textMuted} />
+            <Ionicons
+              name={!unlocked ? 'lock-closed' : 'trophy'}
+              size={!unlocked ? size - 3 : size}
+              color={!unlocked ? colors.textMuted : typeof color === 'string' ? color : colors.textMuted}
+            />
           ),
         }}
       />
@@ -82,10 +106,15 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="friends"
+        listeners={lockedListener}
         options={{
           title: language === 'ru' ? 'Социум' : 'Social',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="shield-half" size={size} color={typeof color === 'string' ? color : colors.textMuted} />
+            <Ionicons
+              name={!unlocked ? 'lock-closed' : 'shield-half'}
+              size={!unlocked ? size - 3 : size}
+              color={!unlocked ? colors.textMuted : typeof color === 'string' ? color : colors.textMuted}
+            />
           ),
         }}
       />

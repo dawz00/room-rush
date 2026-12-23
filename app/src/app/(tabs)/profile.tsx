@@ -98,9 +98,9 @@ export default function ProfileScreen() {
   const [savingAvatar, setSavingAvatar] = useState<string | null>(null);
   const [savingPetTint, setSavingPetTint] = useState(false);
   const [shopItems, setShopItems] = useState<CosmeticItem[]>(() => getCached<CosmeticItem[]>('shop:items') ?? []);
-  const [wardrobeTab, setWardrobeTab] = useState<'avatar' | 'hand' | 'pet' | 'hat' | 'frame' | 'title'>('avatar');
+  const [wardrobeTab, setWardrobeTab] = useState<'avatar' | 'hand' | 'pet' | 'hat' | 'frame' | 'title' | 'arena'>('avatar');
 
-  const handleEquipSlot = async (code: string, slot: 'frame' | 'title' | 'pet' | 'hat' | 'hand') => {
+  const handleEquipSlot = async (code: string, slot: 'frame' | 'title' | 'pet' | 'hat' | 'hand' | 'arena') => {
     if (savingPetTint) return;
     setSavingPetTint(true);
     try {
@@ -777,6 +777,35 @@ export default function ProfileScreen() {
               })}
             </View>
           ))}
+          <Pressable
+            onPress={() => setWardrobeTab('arena')}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              paddingVertical: 7,
+              borderRadius: radius.md,
+              borderWidth: 1,
+              borderBottomWidth: 3,
+              borderColor: wardrobeTab === 'arena' ? colors.neonLime : colors.surfaceBorder,
+              backgroundColor: wardrobeTab === 'arena' ? colors.neonLime : colors.surface2,
+            }}
+          >
+            <Text style={{ fontSize: 13 }}>🏟️</Text>
+            <Text
+              allowFontScaling={false}
+              style={{
+                fontSize: 11,
+                fontWeight: '900',
+                color: wardrobeTab === 'arena' ? colors.inkOnLime : colors.textPrimary,
+              }}
+            >
+              {language === 'ru'
+                ? `Арены (${shopItems.filter((it) => it.slot === 'arena' && it.owned).length})`
+                : `Arenas (${shopItems.filter((it) => it.slot === 'arena' && it.owned).length})`}
+            </Text>
+          </Pressable>
         </View>
 
         <ScrollView
@@ -884,7 +913,9 @@ export default function ProfileScreen() {
                     ? profile?.equipped_hand ?? ''
                     : slot === 'pet'
                       ? profile?.equipped_pet ?? ''
-                      : profile?.equipped_title ?? '';
+                      : slot === 'arena'
+                        ? profile?.equipped_arena ?? ''
+                        : profile?.equipped_title ?? '';
 
             return (
               <View style={{ gap: spacing.sm }}>

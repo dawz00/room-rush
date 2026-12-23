@@ -413,8 +413,10 @@ export const buyCosmetic = (code: string) =>
     p_code: code,
   });
 
-export const equipCosmetic = (code: string, slot: 'avatar' | 'frame' | 'title' | 'pet' | 'hat' | 'hand') =>
-  callRpc<void>('equip_cosmetic', { p_code: code, p_slot: slot });
+export const equipCosmetic = (
+  code: string,
+  slot: 'avatar' | 'frame' | 'title' | 'pet' | 'hat' | 'hand' | 'arena'
+) => callRpc<void>('equip_cosmetic', { p_code: code, p_slot: slot });
 
 export const setPetTint = (tint: string | null) =>
   callRpc<void>('set_pet_tint', { p_tint: tint });
