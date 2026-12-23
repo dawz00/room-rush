@@ -50,8 +50,6 @@ export default function AdminScreen() {
   const {
     isAdmin,
     language,
-    cleanUiEnabled,
-    setCleanUiEnabled,
     adminModeEnabled,
     setAdminModeEnabled,
     t,
@@ -333,17 +331,6 @@ export default function AdminScreen() {
             <Text allowFontScaling style={styles.sectionLabel}>
               {language === 'ru' ? 'БЫСТРЫЕ ПЕРЕКЛЮЧАТЕЛИ' : 'QUICK UI TOGGLES'}
             </Text>
-            <View style={styles.toggleRow}>
-              <Text allowFontScaling style={styles.rowTitle}>
-                {language === 'ru' ? 'Чистый интерфейс (beta)' : 'Clean UI (beta)'}
-              </Text>
-              <Switch
-                value={cleanUiEnabled}
-                onValueChange={(v) => void setCleanUiEnabled(v)}
-                trackColor={{ false: colors.surface2, true: colors.electricBlue }}
-                thumbColor={colors.white}
-              />
-            </View>
             <View style={styles.toggleRow}>
               <Text allowFontScaling style={styles.rowTitle}>
                 {language === 'ru' ? 'Показывать значок админа' : 'Show Admin Badge'}

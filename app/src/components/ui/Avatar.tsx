@@ -166,15 +166,27 @@ export function is3DAvatar(avatarKey?: string | null): boolean {
   return Boolean(avatarKey && avatarKey in AVATAR_IMAGES);
 }
 
-const FRAME_COLORS: Record<string, string> = {
-  frame_sky: '#4EB8F5',
-  frame_meadow: '#69C974',
-  frame_coral: '#F07A82',
-  frame_lavender: '#9D8DF5',
-  frame_gold: '#EBB73B',
-  frame_aurora: '#49C7BA',
-  frame_frost: '#94D2F5',
-  frame_obsidian: '#E85D68',
+interface FrameMeta {
+  color: string;
+  secondary?: string;
+  style?: 'solid' | 'double' | 'dashed';
+  crown?: boolean;
+}
+
+const FRAME_META: Record<string, FrameMeta> = {
+  frame_sky: { color: '#4EB8F5' },
+  frame_meadow: { color: '#69C974' },
+  frame_coral: { color: '#F07A82' },
+  frame_lavender: { color: '#9D8DF5' },
+  frame_honey: { color: '#F2C14E' },
+  frame_gold: { color: '#EBB73B', secondary: '#FFE082', style: 'double' },
+  frame_spark: { color: '#FFD166', style: 'dashed' },
+  frame_solar: { color: '#F5B700', secondary: '#F07A82', style: 'double' },
+  frame_starlight: { color: '#F4D35E', secondary: '#4EB8F5', style: 'double' },
+  frame_crown: { color: '#FFC83D', secondary: '#FFF1A8', style: 'double', crown: true },
+  frame_aurora: { color: '#49C7BA', secondary: '#4EB8F5', style: 'dashed' },
+  frame_frost: { color: '#94D2F5', secondary: '#E6F4FF', style: 'double' },
+  frame_obsidian: { color: '#E85D68', secondary: '#F5B700', style: 'double' },
 };
 
 function buildPolygonPoints(shape: 'hex' | 'diamond', canvasSize: number, radius: number): string {
@@ -320,7 +332,8 @@ export function Avatar({
       : presence === 'in_match'
         ? colors.warning
         : colors.textMuted;
-  const frameColor = frameCode ? FRAME_COLORS[frameCode] : undefined;
+  const frameMeta = frameCode ? FRAME_META[frameCode] : undefined;
+  const frameColor = frameMeta?.color;
   const activeRing = frameColor ?? ringColor;
   const borderWidth = frameColor ? 3 : activeRing ? 2.5 : 1.5;
   const borderColor = activeRing ?? colors.surfaceBorder;
@@ -330,12 +343,29 @@ export function Avatar({
   const glowStyle = frameColor
     ? {
         shadowColor: frameColor,
-        shadowOpacity: 0.5,
-        shadowRadius: 7,
+        shadowOpacity: 0.52,
+        shadowRadius: 8,
         shadowOffset: { width: 0, height: 0 },
         elevation: 4,
       }
     : null;
+
+  const renderCrown = () =>
+    frameMeta?.crown ? (
+      <Text
+        pointerEvents="none"
+        allowFontScaling={false}
+        style={{
+          position: 'absolute',
+          top: -Math.round(size * 0.24),
+          alignSelf: 'center',
+          fontSize: Math.max(14, Math.round(size * 0.34)),
+          zIndex: 6,
+        }}
+      >
+        👑
+      </Text>
+    ) : null;
 
   const renderPresence = () =>
     presence ? (
@@ -356,14 +386,13 @@ export function Avatar({
     ) : null;
 
   if (shape === 'hex' || shape === 'diamond') {
-    // Use a padded SVG canvas for the polygon glow so NO rectangular RN View shadow box appears.
-    const haloPad = frameColor ? 4 : 0;
+    const haloPad = frameColor ? 5 : 0;
     const svgSize = size + haloPad * 2;
     const baseRadius = size / 2 - borderWidth / 2;
     const innerRadius = Math.max(4, size / 2 - borderWidth + 0.5);
     const outerPoints = buildPolygonPoints(shape, svgSize, baseRadius);
     const innerPoints = buildPolygonPoints(shape, svgSize, innerRadius);
-    const haloPoints = buildPolygonPoints(shape, svgSize, baseRadius + 1.5);
+    const haloPoints = buildPolygonPoints(shape, svgSize, baseRadius + 2);
     const emojiScale = shape === 'diamond' ? 0.38 : 0.46;
 
     return (
@@ -385,22 +414,19 @@ export function Avatar({
             </ClipPath>
           </Defs>
 
-          {/* Soft polygon-shaped halo when a frame is equipped */}
           {frameColor ? (
             <Polygon
               points={haloPoints}
               fill="none"
-              stroke={frameColor}
-              strokeOpacity={0.32}
+              stroke={frameMeta?.secondary ?? frameColor}
+              strokeOpacity={0.34}
               strokeWidth={borderWidth + 4}
               strokeLinejoin="round"
             />
           ) : null}
 
-          {/* Clipped background fill */}
           <Polygon points={innerPoints} fill={resolvedBg} />
 
-          {/* Clipped 3D avatar image */}
           {avatarImage ? (
             <SvgImage
               href={avatarImage}
@@ -413,20 +439,30 @@ export function Avatar({
             />
           ) : null}
 
-          {/* Crisp border stroke drawn ON TOP so the image never cuts into the border */}
           <Polygon
             points={outerPoints}
             fill="none"
             stroke={borderColor}
             strokeWidth={borderWidth}
             strokeLinejoin="round"
+            strokeDasharray={frameMeta?.style === 'dashed' ? '7,4' : undefined}
           />
+          {frameMeta?.style === 'double' && frameMeta.secondary ? (
+            <Polygon
+              points={innerPoints}
+              fill="none"
+              stroke={frameMeta.secondary}
+              strokeWidth={1.5}
+              strokeLinejoin="round"
+            />
+          ) : null}
         </Svg>
         {!avatarImage ? (
           <View style={styles.emojiOverlay} pointerEvents="none">
             <Text style={{ fontSize: Math.round(size * emojiScale) }}>{def.emoji}</Text>
           </View>
         ) : null}
+        {renderCrown()}
         {renderPresence()}
         {pet ? (
           <PetCompanionBadge
@@ -443,6 +479,8 @@ export function Avatar({
   const outerRadius = shape === 'squircle' ? Math.round(size * 0.28) : size / 2;
   const innerRadius =
     shape === 'squircle' ? Math.max(4, outerRadius - borderWidth) : innerSize / 2;
+  const isDashed = frameMeta?.style === 'dashed';
+  const isDouble = frameMeta?.style === 'double' && Boolean(frameMeta.secondary);
 
   return (
     <View
@@ -455,11 +493,28 @@ export function Avatar({
           backgroundColor: resolvedBg,
           borderColor,
           borderWidth,
+          borderStyle: isDashed ? 'dashed' : 'solid',
         },
         glowStyle,
         style,
       ]}
     >
+      {isDouble ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: -5,
+            right: -5,
+            bottom: -5,
+            left: -5,
+            borderRadius: outerRadius + 5,
+            borderWidth: 2,
+            borderColor: frameMeta?.secondary,
+            opacity: 0.9,
+          }}
+        />
+      ) : null}
       {avatarImage ? (
         <Image
           source={avatarImage}
@@ -473,6 +528,7 @@ export function Avatar({
       ) : (
         <Text style={{ fontSize: Math.round(size * 0.54) }}>{def.emoji}</Text>
       )}
+      {renderCrown()}
       {renderPresence()}
       {pet ? (
         <PetCompanionBadge

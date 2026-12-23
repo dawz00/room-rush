@@ -22,7 +22,6 @@ import type { Language, Profile } from './types';
 const ONBOARDING_KEY = 'roomrush_onboarding_done';
 const LANGUAGE_KEY = 'roomrush_language';
 const ADMIN_MODE_KEY = 'roomrush:admin_mode_v1';
-const CLEAN_UI_KEY = 'roomrush:clean_ui_v1';
 
 interface AuthContextValue {
   ready: boolean;
@@ -35,12 +34,10 @@ interface AuthContextValue {
   isAdmin: boolean;
   adminModeEnabled: boolean;
   showAdminUI: boolean;
-  cleanUiEnabled: boolean;
   supabaseReady: boolean;
   t: (key: string, params?: Record<string, string | number>) => string;
   setLanguageLocal: (lang: Language) => Promise<void>;
   setAdminModeEnabled: (enabled: boolean) => Promise<void>;
-  setCleanUiEnabled: (v: boolean) => Promise<void>;
   markOnboardingDone: () => Promise<void>;
   refreshProfile: () => Promise<Profile | null>;
   refreshNotifications: () => Promise<void>;
@@ -58,7 +55,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminModeEnabled, setAdminModeEnabledState] = useState(true);
-  const [cleanUiEnabled, setCleanUiEnabledState] = useState(false);
 
   const refreshProfile = useCallback(async (): Promise<Profile | null> => {
     if (!isSupabaseConfigured) return null;
@@ -100,11 +96,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     const init = async () => {
       try {
-        const [storedOnboarding, storedLang, storedAdminMode, storedCleanUi] = await Promise.all([
+        const [storedOnboarding, storedLang, storedAdminMode] = await Promise.all([
           AsyncStorage.getItem(ONBOARDING_KEY),
           AsyncStorage.getItem(LANGUAGE_KEY),
           AsyncStorage.getItem(ADMIN_MODE_KEY),
-          AsyncStorage.getItem(CLEAN_UI_KEY),
         ]);
         if (!mounted) return;
         setOnboardingDone(storedOnboarding === 'true');
@@ -115,11 +110,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setAdminModeEnabledState(false);
         } else if (storedAdminMode === 'true') {
           setAdminModeEnabledState(true);
-        }
-        if (storedCleanUi === 'true') {
-          setCleanUiEnabledState(true);
-        } else if (storedCleanUi === 'false') {
-          setCleanUiEnabledState(false);
         }
 
         if (isSupabaseConfigured) {
@@ -218,11 +208,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(ADMIN_MODE_KEY, enabled ? 'true' : 'false');
   }, []);
 
-  const setCleanUiEnabled = useCallback(async (v: boolean) => {
-    setCleanUiEnabledState(v);
-    await AsyncStorage.setItem(CLEAN_UI_KEY, v ? 'true' : 'false');
-  }, []);
-
   const showAdminUI = isAdmin && adminModeEnabled;
 
   const signOut = useCallback(async () => {
@@ -253,12 +238,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAdmin,
       adminModeEnabled,
       showAdminUI,
-      cleanUiEnabled,
       supabaseReady: isSupabaseConfigured,
       t,
       setLanguageLocal,
       setAdminModeEnabled,
-      setCleanUiEnabled,
       markOnboardingDone,
       refreshProfile,
       refreshNotifications,
@@ -274,11 +257,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAdmin,
       adminModeEnabled,
       showAdminUI,
-      cleanUiEnabled,
       t,
       setLanguageLocal,
       setAdminModeEnabled,
-      setCleanUiEnabled,
       markOnboardingDone,
       refreshProfile,
       refreshNotifications,

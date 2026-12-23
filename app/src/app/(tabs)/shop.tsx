@@ -27,10 +27,10 @@ type ShopSlot = 'avatar' | 'pet' | 'frame' | 'title';
 type ShopRarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 const RARITY_ORDER: Record<ShopRarity, number> = {
-  legendary: 0,
-  epic: 1,
-  rare: 2,
-  common: 3,
+  common: 0,
+  rare: 1,
+  epic: 2,
+  legendary: 3,
 };
 
 const RARITY_META: Record<ShopRarity, { color: string; labelRu: string; labelEn: string }> = {
@@ -46,6 +46,7 @@ const LEGENDARY_CODES = new Set([
   'pet_dragon',
   'title_legend',
   'frame_gold',
+  'frame_crown',
   'title_rush',
 ]);
 
@@ -60,6 +61,8 @@ const EPIC_CODES = new Set([
   'pet_blob',
   'frame_obsidian',
   'frame_aurora',
+  'frame_solar',
+  'frame_starlight',
   'title_flash',
   'title_sniper',
 ]);
@@ -78,6 +81,7 @@ const RARE_CODES = new Set([
   'frame_coral',
   'frame_lavender',
   'frame_frost',
+  'frame_spark',
   'title_eagle',
   'title_ninja',
 ]);
@@ -111,6 +115,7 @@ export default function ShopTabScreen() {
   const styles = useThemedStyles(makeStyles);
 
   const [slot, setSlot] = useState<ShopSlot>('avatar');
+  const [rarityFilter, setRarityFilter] = useState<'all' | ShopRarity>('all');
   const [items, setItems] = useState<CosmeticItem[]>(() => getCached<CosmeticItem[]>('shop:items') ?? []);
   const [gift, setGift] = useState<DailyGiftStatus>(
     () => getCached<DailyGiftStatus>('shop:gift') ?? { claimed: true, reward_coins: 25 }
@@ -216,7 +221,30 @@ export default function ShopTabScreen() {
     }
   };
 
-  const [utcDay] = useState(() => Math.floor(Date.now() / 86_400_000));
+  const [nowMs] = useState(() => Date.now());
+  const utcDay = Math.floor(nowMs / 86_400_000);
+  const utcWeek = Math.floor(utcDay / 7);
+  const msLeftInWeek = ((utcWeek + 1) * 7 * 86_400_000) - nowMs;
+  const daysLeftInWeek = Math.max(0, Math.floor(msLeftInWeek / 86_400_000));
+  const hoursLeftInWeek = Math.max(0, Math.floor((msLeftInWeek % 86_400_000) / 3_600_000));
+
+  const weeklyRotationItems = useMemo(() => {
+    const pool = items
+      .filter((it) => !it.required_achievement)
+      .slice()
+      .sort((a, b) => a.code.localeCompare(b.code));
+    if (pool.length === 0) return [];
+    const picks: CosmeticItem[] = [];
+    const count = Math.min(3, pool.length);
+    for (let i = 0; i < count; i += 1) {
+      const idx = (utcWeek * 3 + i * 7) % pool.length;
+      const cand = pool[idx];
+      if (!picks.some((p) => p.code === cand.code)) {
+        picks.push(cand);
+      }
+    }
+    return picks;
+  }, [items, utcWeek]);
 
   const spotlightItem = useMemo(() => {
     const candidates = items
@@ -231,15 +259,16 @@ export default function ShopTabScreen() {
   const visibleItems = useMemo(() => {
     return items
       .filter((it) => it.slot === slot)
+      .filter((it) => rarityFilter === 'all' || getItemRarity(it.code) === rarityFilter)
       .slice()
       .sort((a, b) => {
         const ra = RARITY_ORDER[getItemRarity(a.code)];
         const rb = RARITY_ORDER[getItemRarity(b.code)];
         if (ra !== rb) return ra - rb;
-        if (b.price_coins !== a.price_coins) return b.price_coins - a.price_coins;
+        if (a.price_coins !== b.price_coins) return a.price_coins - b.price_coins;
         return a.code.localeCompare(b.code);
       });
-  }, [items, slot]);
+  }, [items, slot, rarityFilter]);
   const rows = useMemo(() => chunkPairs(visibleItems), [visibleItems]);
 
   const handleAction = async (item: CosmeticItem) => {
@@ -493,6 +522,50 @@ export default function ShopTabScreen() {
             );
           })}
         </View>
+
+        {/* Rarity Filter Chips */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6, paddingTop: 2 }}
+        >
+          {(
+            [
+              { id: 'all' as const, label: language === 'ru' ? 'Все' : 'All', color: colors.textSecondary },
+              { id: 'common' as const, label: language === 'ru' ? 'Обычные' : 'Common', color: RARITY_META.common.color },
+              { id: 'rare' as const, label: language === 'ru' ? 'Редкие' : 'Rare', color: RARITY_META.rare.color },
+              { id: 'epic' as const, label: language === 'ru' ? 'Эпик' : 'Epic', color: RARITY_META.epic.color },
+              { id: 'legendary' as const, label: language === 'ru' ? 'Легенда' : 'Legend', color: RARITY_META.legendary.color },
+            ]
+          ).map((chip) => {
+            const active = rarityFilter === chip.id;
+            return (
+              <Pressable
+                key={chip.id}
+                onPress={() => setRarityFilter(chip.id)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: radius.full,
+                  borderWidth: 1,
+                  borderColor: active ? chip.color : colors.surfaceBorder,
+                  backgroundColor: active ? `${chip.color}26` : colors.surface,
+                }}
+              >
+                <Text
+                  allowFontScaling={false}
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '800',
+                    color: active ? chip.color : colors.textSecondary,
+                  }}
+                >
+                  {chip.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </View>
 
       {/* Scrollable 2-Column Grid */}
@@ -547,12 +620,86 @@ export default function ShopTabScreen() {
           </Animated.View>
         ) : null}
 
+        {/* Weekly Rotating Featured Items */}
+        {weeklyRotationItems.length > 0 ? (
+          <Card accentColor="#FFC83D" style={{ padding: spacing.md, gap: spacing.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Text allowFontScaling={false} style={{ color: '#FFC83D', fontSize: 12, fontWeight: '900', letterSpacing: 0.4 }}>
+                {language === 'ru' ? '🔥 ТОВАРЫ НЕДЕЛИ' : '🔥 WEEKLY ROTATION'}
+              </Text>
+              <Text allowFontScaling={false} style={{ color: colors.textMuted, fontSize: 11, fontWeight: '700' }}>
+                {language === 'ru'
+                  ? `Обновление через ${daysLeftInWeek}д ${hoursLeftInWeek}ч`
+                  : `Resets in ${daysLeftInWeek}d ${hoursLeftInWeek}h`}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {weeklyRotationItems.map((wi) => {
+                const wiName = language === 'ru' ? wi.name_ru : wi.name_en;
+                const wiRarity = RARITY_META[getItemRarity(wi.code)];
+                return (
+                  <Pressable
+                    key={wi.code}
+                    onPress={() => {
+                      setSlot(wi.slot);
+                      setRarityFilter('all');
+                      if (!wi.owned && (showAdminUI || coins >= wi.price_coins)) {
+                        void handleAction(wi);
+                      } else if (wi.owned) {
+                        void handleAction(wi);
+                      } else {
+                        showToast(
+                          language === 'ru' ? `Нужно ${wi.price_coins} 🪙` : `Needs ${wi.price_coins} 🪙`,
+                          'info'
+                        );
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      backgroundColor: colors.surface2,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: wi.equipped ? '#FFC83D' : `${wiRarity.color}66`,
+                      paddingVertical: 8,
+                      paddingHorizontal: 6,
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    <Text style={{ fontSize: 22 }}>{wi.icon || '✨'}</Text>
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      style={{ color: colors.textPrimary, fontSize: 10, fontWeight: '800', width: '100%', textAlign: 'center' }}
+                    >
+                      {wiName}
+                    </Text>
+                    <Text
+                      allowFontScaling={false}
+                      style={{ color: wi.owned ? colors.success : '#FFC83D', fontSize: 10, fontWeight: '900' }}
+                    >
+                      {wi.equipped
+                        ? language === 'ru' ? 'Надето' : 'On'
+                        : wi.owned
+                          ? language === 'ru' ? 'Есть' : 'Owned'
+                          : showAdminUI
+                            ? language === 'ru' ? 'БЕСПЛ.' : 'FREE'
+                            : `🪙 ${wi.price_coins}`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Card>
+        ) : null}
+
         {/* Daily Spotlight */}
         {spotlightItem ? (
           <Pressable
             onPress={() => {
               setSlot(spotlightItem.slot);
-              if (coins >= spotlightItem.price_coins) {
+              if (showAdminUI || coins >= spotlightItem.price_coins) {
                 void handleAction(spotlightItem);
               } else {
                 showToast(
@@ -582,7 +729,7 @@ export default function ShopTabScreen() {
               </View>
               <View style={styles.spotlightPricePill}>
                 <Text allowFontScaling={false} style={styles.spotlightPriceText}>
-                  🪙 {spotlightItem.price_coins}
+                  {showAdminUI ? (language === 'ru' ? 'БЕСПЛ.' : 'FREE') : `🪙 ${spotlightItem.price_coins}`}
                 </Text>
               </View>
             </Card>

@@ -39,7 +39,6 @@ export default function HomeScreen() {
     language,
     unreadCount,
     showAdminUI,
-    cleanUiEnabled,
     supabaseReady,
     t,
     refreshNotifications,
@@ -381,39 +380,37 @@ export default function HomeScreen() {
         </Pressable>
 
         {/* Compact Stats Strip */}
-        {!cleanUiEnabled ? (
-          <View style={styles.statsRow}>
-            <Card style={styles.statBox}>
-              <Text allowFontScaling style={styles.statValue}>
-                {profile?.wins ?? 0}
-              </Text>
-              <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
-                {t('home.wins')}
-              </Text>
-            </Card>
-            <Card style={styles.statBox}>
-              <Text allowFontScaling style={[styles.statValue, { color: colors.warning }]}>
-                {profile?.current_streak ?? 0}
-              </Text>
-              <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
-                {t('home.streak')}
-              </Text>
-            </Card>
-            <Card style={styles.statBox}>
-              <Text
-                allowFontScaling
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={[styles.statValue, { color: lastResultColor, fontSize: 16 }]}
-              >
-                {lastResultLabel}
-              </Text>
-              <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
-                {t('home.lastResult')}
-              </Text>
-            </Card>
-          </View>
-        ) : null}
+        <View style={styles.statsRow}>
+          <Card style={styles.statBox}>
+            <Text allowFontScaling style={styles.statValue}>
+              {profile?.wins ?? 0}
+            </Text>
+            <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
+              {t('home.wins')}
+            </Text>
+          </Card>
+          <Card style={styles.statBox}>
+            <Text allowFontScaling style={[styles.statValue, { color: colors.warning }]}>
+              {profile?.current_streak ?? 0}
+            </Text>
+            <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
+              {t('home.streak')}
+            </Text>
+          </Card>
+          <Card style={styles.statBox}>
+            <Text
+              allowFontScaling
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[styles.statValue, { color: lastResultColor, fontSize: 16 }]}
+            >
+              {lastResultLabel}
+            </Text>
+            <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
+              {t('home.lastResult')}
+            </Text>
+          </Card>
+        </View>
       </View>
 
       {/* Lower-Middle Thumb Zone: Mode chips + PLAY NOW + Categories */}
@@ -453,11 +450,7 @@ export default function HomeScreen() {
 
         <Button
           title={t('home.playNow')}
-          subtitle={
-            cleanUiEnabled
-              ? undefined
-              : `${t('home.playNowSub')} · ${t(`modes.${selectedMode}Short`)}`
-          }
+          subtitle={`${t('home.playNowSub')} · ${t(`modes.${selectedMode}Short`)}`}
           size="xl"
           onPress={() => handleStartMatchmaking(selectedMode)}
           leftIcon={<Ionicons name="flash" size={28} color={colors.inkOnLime} />}

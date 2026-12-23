@@ -62,7 +62,7 @@ interface CapturedPhoto {
 
 export default function MatchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user, language, showAdminUI, cleanUiEnabled, t } = useAuth();
+  const { user, language, showAdminUI, t } = useAuth();
   const { showToast } = useToast();
   const { colors, teamColors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
@@ -1034,11 +1034,9 @@ export default function MatchScreen() {
           onPress={() => void handleSkip()}
         />
 
-        {!cleanUiEnabled ? (
-          <Text allowFontScaling style={styles.privacyHint}>
-            {t('match.privacyHint')}
-          </Text>
-        ) : null}
+        <Text allowFontScaling style={styles.privacyHint}>
+          {t('match.privacyHint')}
+        </Text>
       </View>
     </Screen>
   );

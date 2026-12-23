@@ -68,7 +68,7 @@ interface ProfileFullCache {
 }
 
 export default function ProfileScreen() {
-  const { profile, user, language, showAdminUI, cleanUiEnabled, supabaseReady, refreshProfile, t } = useAuth();
+  const { profile, user, language, showAdminUI, supabaseReady, refreshProfile, t } = useAuth();
   const { showToast } = useToast();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
@@ -219,7 +219,7 @@ export default function ProfileScreen() {
   const winRate = computeWinRate(wins, losses, draws);
   const showAdmin = showAdminUI;
   const unlockedBadgesCount = achievements.filter((a) => Boolean(a.unlocked_at)).length;
-  const totalBadgesCount = achievements.length > 0 ? achievements.length : 20;
+  const totalBadgesCount = achievements.length > 0 ? achievements.length : 25;
 
   return (
     <Screen scroll contentStyle={styles.content}>
@@ -240,7 +240,7 @@ export default function ProfileScreen() {
       </View>
 
       {/* Hero Card */}
-      <Card style={cleanUiEnabled ? { ...styles.heroCard, ...styles.heroCardClean } : styles.heroCard}>
+      <Card style={styles.heroCard}>
         <Avatar
           avatarKey={profile?.avatar}
           size={82}
@@ -260,7 +260,7 @@ export default function ProfileScreen() {
           </Text>
           {showAdmin ? <AdminBadge onPress={() => router.push('/admin')} /> : null}
         </View>
-        {!cleanUiEnabled && profile?.tags && profile.tags.length > 0 ? (
+        {profile?.tags && profile.tags.length > 0 ? (
           <PlayerTags
             tags={profile.tags}
             maxTags={1}
@@ -279,9 +279,7 @@ export default function ProfileScreen() {
             size="lg"
             label={t(`divisions.${divProg.tier}`)}
           />
-          {!cleanUiEnabled ? (
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-          ) : null}
+          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
         </Pressable>
         <Pressable onPress={() => setRanksOpen(true)} style={styles.progWrap}>
           <ProgressBar value={divProg.progress} color={divisionColors[divProg.tier]} height={8} />
@@ -290,7 +288,6 @@ export default function ProfileScreen() {
           onPress={() => setCustomizeOpen(true)}
           style={({ pressed }) => [
             styles.customizePill,
-            cleanUiEnabled && styles.customizePillClean,
             pressed && { opacity: 0.82 },
           ]}
         >
@@ -472,7 +469,7 @@ export default function ProfileScreen() {
           <Card style={styles.sectionCard}>
             <View style={styles.badgesHeader}>
               <Text allowFontScaling style={styles.sectionLabel}>
-                {t('profile.achievements')}
+                {language === 'ru' ? 'ДОСТИЖЕНИЯ И ЗАДАНИЯ' : 'ACHIEVEMENTS & TASKS'}
               </Text>
               <View style={styles.badgesCountPill}>
                 <Text allowFontScaling={false} style={styles.badgesCountText}>
@@ -480,23 +477,91 @@ export default function ProfileScreen() {
                 </Text>
               </View>
             </View>
+            <ProgressBar
+              value={totalBadgesCount > 0 ? unlockedBadgesCount / totalBadgesCount : 0}
+              color="#FFC83D"
+              height={8}
+            />
             {achievements.length === 0 ? (
               <Text allowFontScaling style={styles.emptySmall}>
                 {language === 'ru' ? 'Пока нет достижений' : 'No achievements yet'}
               </Text>
             ) : (
-              <View style={styles.achGrid}>
-                {achievements.map((a) => {
-                  const unlocked = Boolean(a.unlocked_at);
-                  return (
-                    <View key={a.code} style={[styles.achTile, !unlocked && styles.achLocked]}>
-                      <Text style={styles.achIcon}>{a.icon || '🏅'}</Text>
-                      <Text allowFontScaling numberOfLines={2} style={styles.achTitle}>
-                        {a.title}
-                      </Text>
-                    </View>
-                  );
-                })}
+              <View style={{ gap: 8, marginTop: 4 }}>
+                {achievements
+                  .slice()
+                  .sort((a, b) => Number(Boolean(b.unlocked_at)) - Number(Boolean(a.unlocked_at)))
+                  .map((a) => {
+                    const unlocked = Boolean(a.unlocked_at);
+                    const ownedCount = profile?.unlocked_cosmetics?.length ?? 0;
+                    const winsCount = profile?.wins ?? 0;
+                    const itemsCount = stats?.total_items_found ?? profile?.items_found ?? 0;
+                    const bestStreak = Math.max(profile?.current_streak ?? 0, profile?.best_streak ?? 0);
+
+                    let progCur: number | null = null;
+                    let progMax: number | null = null;
+                    if (a.code === 'first_win') { progCur = winsCount; progMax = 1; }
+                    else if (a.code === 'wins_5') { progCur = winsCount; progMax = 5; }
+                    else if (a.code === 'wins_10') { progCur = winsCount; progMax = 10; }
+                    else if (a.code === 'wins_25') { progCur = winsCount; progMax = 25; }
+                    else if (a.code === 'wins_50') { progCur = winsCount; progMax = 50; }
+                    else if (a.code === 'items_10') { progCur = itemsCount; progMax = 10; }
+                    else if (a.code === 'items_25') { progCur = itemsCount; progMax = 25; }
+                    else if (a.code === 'items_50') { progCur = itemsCount; progMax = 50; }
+                    else if (a.code === 'items_100') { progCur = itemsCount; progMax = 100; }
+                    else if (a.code === 'items_150') { progCur = itemsCount; progMax = 150; }
+                    else if (a.code === 'streak_3') { progCur = bestStreak; progMax = 3; }
+                    else if (a.code === 'streak_10') { progCur = bestStreak; progMax = 10; }
+                    else if (a.code === 'collector_1') { progCur = ownedCount; progMax = 1; }
+                    else if (a.code === 'collector_3') { progCur = ownedCount; progMax = 3; }
+                    else if (a.code === 'collector_5') { progCur = ownedCount; progMax = 5; }
+                    else if (a.code === 'pet_owner') { progCur = profile?.equipped_pet ? 1 : 0; progMax = 1; }
+                    else if (a.code === 'fashion_icon') {
+                      progCur = (profile?.equipped_frame ? 1 : 0) + (profile?.equipped_title ? 1 : 0);
+                      progMax = 2;
+                    }
+
+                    const clampedCur = progCur !== null && progMax !== null ? Math.min(progCur, progMax) : null;
+                    const ratio = unlocked ? 1 : clampedCur !== null && progMax ? clampedCur / progMax : 0;
+
+                    return (
+                      <View
+                        key={a.code}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 10,
+                          padding: 10,
+                          borderRadius: radius.md,
+                          backgroundColor: unlocked ? 'rgba(255, 200, 61, 0.10)' : colors.surface2,
+                          borderWidth: 1,
+                          borderColor: unlocked ? '#FFC83D88' : colors.surfaceBorder,
+                        }}
+                      >
+                        <Text style={{ fontSize: 24 }}>{a.icon || '🏅'}</Text>
+                        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                            <Text allowFontScaling numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 13, fontWeight: '800', flexShrink: 1 }}>
+                              {a.title}
+                            </Text>
+                            {unlocked ? (
+                              <Ionicons name="checkmark-circle" size={16} color="#FFC83D" />
+                            ) : clampedCur !== null && progMax !== null ? (
+                              <Text allowFontScaling={false} style={{ color: colors.textMuted, fontSize: 11, fontWeight: '800' }}>
+                                {clampedCur}/{progMax}
+                              </Text>
+                            ) : null}
+                          </View>
+                          <Text allowFontScaling numberOfLines={2} style={{ color: colors.textSecondary, fontSize: 11 }}>
+                            {a.description}
+                          </Text>
+                          {!unlocked && progMax !== null ? (
+                            <ProgressBar value={ratio} color={colors.electricBlue} height={5} />
+                          ) : null}
+                        </View>
+                      </View>
+                    );
+                  })}
               </View>
             )}
           </Card>
