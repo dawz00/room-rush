@@ -28,6 +28,7 @@ import {
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import { getCached, hydrateCache, setCached } from '@/lib/cache';
+import { generateRandomClub } from '@/lib/randomName';
 import type { Club, Friend, FriendRequest, PublicPlayer } from '@/lib/types';
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
@@ -240,9 +241,28 @@ export default function FriendsScreen() {
     }
   };
 
+  const handleRandomizeClub = () => {
+    const rnd = generateRandomClub(language);
+    setClubName(rnd.name);
+    setClubTag(rnd.tag);
+    setClubIcon(rnd.icon);
+    setClubDesc(rnd.description);
+  };
+
   const handleCreateClub = async () => {
-    const cleanName = clubName.trim();
-    const cleanTag = clubTag.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    let cleanName = clubName.trim();
+    let cleanTag = clubTag.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    let cleanIcon = clubIcon;
+    let cleanDesc = clubDesc.trim();
+
+    if (!cleanName && !cleanTag) {
+      const rnd = generateRandomClub(language);
+      cleanName = rnd.name;
+      cleanTag = rnd.tag;
+      cleanIcon = rnd.icon;
+      cleanDesc = cleanDesc || rnd.description;
+    }
+
     if (cleanName.length < 3 || cleanName.length > 24) {
       showToast(
         language === 'ru' ? 'Название: 3–24 символа' : 'Name must be 3–24 chars',
@@ -259,7 +279,7 @@ export default function FriendsScreen() {
     }
     setCreatingClub(true);
     try {
-      await createClub(cleanName, cleanTag, clubIcon, clubDesc.trim());
+      await createClub(cleanName, cleanTag, cleanIcon, cleanDesc);
       setCreateOpen(false);
       setClubName('');
       setClubTag('');
@@ -548,6 +568,12 @@ export default function FriendsScreen() {
         title={language === 'ru' ? 'Создать клуб' : 'Create Club'}
       >
         <View style={styles.modalBody}>
+          <Button
+            title={language === 'ru' ? '🎲 РАНДОМ (ВСЁ СРАЗУ)' : '🎲 RANDOMIZE ALL'}
+            variant="secondary"
+            size="sm"
+            onPress={handleRandomizeClub}
+          />
           <Text allowFontScaling style={styles.sectionLabel}>
             {language === 'ru' ? 'ЭМБЛЕМА' : 'EMBLEM'}
           </Text>
