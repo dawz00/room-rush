@@ -1,6 +1,7 @@
 # Dependencies & builds
 node_modules/
 .expo/
+.vercel/
 dist/
 web-build/
 *.log

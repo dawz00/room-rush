@@ -14,7 +14,7 @@ import {
   Screen,
   useToast,
 } from '@/components/ui';
-import { MODE_LIST } from '@/config/app';
+import { APP_VERSION, MODE_LIST } from '@/config/app';
 import {
   adminBanUser,
   adminCreateSandboxMatch,
@@ -189,6 +189,11 @@ export default function AdminScreen() {
             {t('admin.title')}
           </Text>
           <AdminBadge compact />
+          <View style={styles.versionBadge}>
+            <Text allowFontScaling={false} style={styles.versionBadgeText}>
+              v{APP_VERSION}
+            </Text>
+          </View>
         </View>
         <View style={styles.spacer} />
       </View>
@@ -516,9 +521,26 @@ const makeStyles = (c: PaletteColors) => ({
   navTitleWrap: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: spacing.xs,
+    flex: 1,
+    minWidth: 0,
   },
   navTitle: { color: c.textPrimary, fontSize: 16, fontWeight: '900' as const, letterSpacing: 1 },
+  versionBadge: {
+    backgroundColor: c.surface2,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  versionBadgeText: {
+    color: c.textMuted,
+    fontSize: 10,
+    fontWeight: '800' as const,
+  },
   spacer: { width: 40 },
   tabsScroll: {
     flexDirection: 'row' as const,

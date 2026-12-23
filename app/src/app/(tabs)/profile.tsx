@@ -9,6 +9,7 @@ import {
   Button,
   Card,
   CategoryArtwork,
+  PlayerTags,
   ProgressBar,
   RankBadge,
   Screen,
@@ -40,7 +41,7 @@ import type {
 import { divisionColors, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function ProfileScreen() {
-  const { profile, user, language, isAdmin, supabaseReady, t } = useAuth();
+  const { profile, user, language, showAdminUI, supabaseReady, t } = useAuth();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
   const [stats, setStats] = useState<PlayerStats | null>(null);
@@ -85,7 +86,7 @@ export default function ProfileScreen() {
   const rating = profile?.rating ?? 1000;
   const divProg = getDivisionProgress(rating);
   const winRate = computeWinRate(wins, losses, draws);
-  const showAdmin = isAdmin || Boolean(profile?.is_admin);
+  const showAdmin = showAdminUI;
 
   return (
     <Screen scroll contentStyle={styles.content}>
@@ -93,9 +94,19 @@ export default function ProfileScreen() {
         <Text allowFontScaling style={styles.title}>
           {t('profile.title')}
         </Text>
-        <Pressable onPress={() => router.push('/settings')} style={styles.gearBtn}>
-          <Ionicons name="settings-outline" size={22} color={colors.white} />
-        </Pressable>
+        <View style={styles.headerRight}>
+          <Pressable
+            onPress={() => router.push('/shop')}
+            style={styles.coinsHeaderPill}
+          >
+            <Text allowFontScaling={false} style={styles.coinsHeaderText}>
+              🪙 {profile?.coins ?? 0}
+            </Text>
+          </Pressable>
+          <Pressable onPress={() => router.push('/settings')} style={styles.gearBtn}>
+            <Ionicons name="settings-outline" size={22} color={colors.white} />
+          </Pressable>
+        </View>
       </View>
 
       {/* Hero Card */}
@@ -104,6 +115,7 @@ export default function ProfileScreen() {
           avatarKey={profile?.avatar}
           size={76}
           ringColor={divisionColors[divProg.tier]}
+          frameCode={profile?.equipped_frame}
         />
         <Text allowFontScaling style={styles.displayName}>
           {profile?.display_name ?? profile?.username ?? 'Player'}
@@ -114,6 +126,13 @@ export default function ProfileScreen() {
           </Text>
           {showAdmin ? <AdminBadge onPress={() => router.push('/admin')} /> : null}
         </View>
+        <PlayerTags
+          tags={profile?.tags}
+          equippedTitle={profile?.equipped_title}
+          language={language}
+          centered
+          style={styles.tagsWrap}
+        />
         <RankBadge
           tier={divProg.tier}
           rating={rating}
@@ -123,6 +142,14 @@ export default function ProfileScreen() {
         <View style={styles.progWrap}>
           <ProgressBar value={divProg.progress} color={divisionColors[divProg.tier]} height={8} />
         </View>
+        <Button
+          title={language === 'ru' ? 'МАГАЗИН' : 'SHOP'}
+          variant="blue"
+          size="sm"
+          leftIcon={<Ionicons name="bag-handle-outline" size={16} color={colors.pureWhite} />}
+          onPress={() => router.push('/shop')}
+          style={styles.adminBtn}
+        />
         {showAdmin ? (
           <Button
             title={t('admin.title')}
@@ -351,12 +378,32 @@ const makeStyles = (c: PaletteColors) => ({
     flexDirection: 'row' as const,
     justifyContent: 'space-between' as const,
     alignItems: 'center' as const,
+    gap: spacing.sm,
+  },
+  headerRight: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.xs,
+  },
+  coinsHeaderPill: {
+    backgroundColor: 'rgba(235, 183, 59, 0.16)',
+    borderWidth: 1,
+    borderColor: '#EBB73B',
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  coinsHeaderText: {
+    color: '#EBB73B',
+    fontSize: 12,
+    fontWeight: '900' as const,
   },
   title: {
     color: c.textPrimary,
     fontSize: 26,
     fontWeight: '900' as const,
     letterSpacing: 0.6,
+    flexShrink: 1,
   },
   gearBtn: {
     width: 40,
@@ -377,17 +424,23 @@ const makeStyles = (c: PaletteColors) => ({
     fontSize: 22,
     fontWeight: '900' as const,
     marginTop: spacing.xs,
+    textAlign: 'center' as const,
   },
   handleRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: spacing.xs,
-    marginBottom: spacing.xs,
   },
   handle: {
     color: c.textSecondary,
     fontSize: 14,
     fontWeight: '600' as const,
+    flexShrink: 1,
+  },
+  tagsWrap: {
+    marginBottom: spacing.xs,
   },
   progWrap: {
     width: '100%' as const,

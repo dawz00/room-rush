@@ -28,12 +28,18 @@ import {
 import { WebCameraView } from '@/components/WebCameraView';
 import { GAME_CONFIG } from '@/config/app';
 import { localizeItemName } from '@/i18n';
-import { getDailyChallenge, getFriendlyError, submitDailyPhoto } from '@/lib/api';
+import {
+  claimDailyQuest,
+  getDailyChallenge,
+  getDailyQuests,
+  getFriendlyError,
+  submitDailyPhoto,
+} from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import { playSound, triggerHaptic } from '@/lib/feedback';
 import { formatElapsedMs } from '@/lib/gameRules';
 import { getMonotonicMs } from '@/lib/timeSync';
-import type { DailyChallengeState, SubmitPhotoResult } from '@/lib/types';
+import type { DailyChallengeState, DailyQuest, SubmitPhotoResult } from '@/lib/types';
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 type DailyCapturePhase = 'idle' | 'camera' | 'confirm' | 'verifying';
@@ -55,13 +61,15 @@ function getCleanDetectedObject(raw: string | null | undefined): string | null {
 }
 
 export default function DailyScreen() {
-  const { language, supabaseReady, t } = useAuth();
+  const { language, supabaseReady, t, refreshProfile } = useAuth();
   const { showToast } = useToast();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
 
   const [daily, setDaily] = useState<DailyChallengeState | null>(null);
+  const [quests, setQuests] = useState<DailyQuest[]>([]);
+  const [claimingCode, setClaimingCode] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [phase, setPhase] = useState<DailyCapturePhase>('idle');
@@ -80,14 +88,39 @@ export default function DailyScreen() {
       return;
     }
     try {
-      const data = await getDailyChallenge();
+      const [data, qList] = await Promise.all([
+        getDailyChallenge(),
+        getDailyQuests().catch(() => []),
+      ]);
       setDaily(data);
+      setQuests(qList ?? []);
     } catch (err) {
       showToast(getFriendlyError(err, language), 'error');
     } finally {
       setLoading(false);
     }
   }, [supabaseReady, language, showToast]);
+
+  const handleClaimQuest = async (code: string) => {
+    if (claimingCode) return;
+    setClaimingCode(code);
+    try {
+      const res = await claimDailyQuest(code);
+      playSound('success');
+      triggerHaptic('success');
+      showToast(
+        language === 'ru'
+          ? `+${res.reward_coins} 🪙 получено!`
+          : `+${res.reward_coins} 🪙 claimed!`,
+        'success'
+      );
+      await Promise.all([refreshProfile(), loadDaily()]);
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setClaimingCode(null);
+    }
+  };
 
   useEffect(() => {
     const tId = setTimeout(() => {
@@ -501,6 +534,62 @@ export default function DailyScreen() {
             })}
           </View>
 
+          {/* Daily Quests */}
+          {quests.length > 0 ? (
+            <Card style={styles.questsCard}>
+              <Text allowFontScaling style={styles.sectionLabel}>
+                {language === 'ru' ? 'ЕЖЕДНЕВНЫЕ КВЕСТЫ' : 'DAILY QUESTS'}
+              </Text>
+              <View style={styles.questsList}>
+                {quests.map((q) => {
+                  const title = language === 'ru' ? q.title_ru : q.title_en;
+                  const target = Math.max(1, q.target);
+                  const prog = Math.min(target, q.progress);
+                  const ratio = prog / target;
+                  const canClaim = !q.claimed && q.progress >= target;
+                  return (
+                    <View key={q.code} style={styles.questRow}>
+                      <View style={styles.questTop}>
+                        <Text style={styles.questIcon}>{q.icon || '🎯'}</Text>
+                        <View style={styles.questMeta}>
+                          <Text allowFontScaling numberOfLines={2} style={styles.questTitle}>
+                            {title}
+                          </Text>
+                          <Text allowFontScaling style={styles.questProgressText}>
+                            {prog}/{target}
+                          </Text>
+                        </View>
+                        <View style={styles.questRewardPill}>
+                          <Text allowFontScaling={false} style={styles.questRewardText}>
+                            +{q.reward_coins} 🪙
+                          </Text>
+                        </View>
+                      </View>
+                      <ProgressBar
+                        value={ratio}
+                        color={q.claimed ? colors.success : canClaim ? colors.neonLime : colors.electricBlue}
+                        height={7}
+                      />
+                      {q.claimed ? (
+                        <Text allowFontScaling={false} style={styles.questClaimedText}>
+                          {language === 'ru' ? '✓ Получено' : '✓ Claimed'}
+                        </Text>
+                      ) : canClaim ? (
+                        <Button
+                          title={language === 'ru' ? 'ЗАБРАТЬ' : 'CLAIM'}
+                          size="sm"
+                          loading={claimingCode === q.code}
+                          onPress={() => void handleClaimQuest(q.code)}
+                          style={styles.questClaimBtn}
+                        />
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            </Card>
+          ) : null}
+
           {/* Today's Leaderboard */}
           <Card style={styles.boardCard}>
             <Text allowFontScaling style={styles.sectionLabel}>
@@ -703,6 +792,67 @@ const makeStyles = (c: PaletteColors) => ({
     color: c.success,
     fontSize: 12,
     fontWeight: '900' as const,
+  },
+  questsCard: {
+    gap: spacing.sm,
+  },
+  questsList: {
+    gap: spacing.sm,
+  },
+  questRow: {
+    backgroundColor: c.surface2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    padding: spacing.sm,
+    gap: 6,
+  },
+  questTop: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.sm,
+  },
+  questIcon: {
+    fontSize: 20,
+  },
+  questMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  questTitle: {
+    color: c.textPrimary,
+    fontSize: 13,
+    fontWeight: '800' as const,
+    flexShrink: 1,
+  },
+  questProgressText: {
+    color: c.textSecondary,
+    fontSize: 11,
+    fontWeight: '700' as const,
+  },
+  questRewardPill: {
+    backgroundColor: 'rgba(235, 183, 59, 0.16)',
+    borderWidth: 1,
+    borderColor: '#EBB73B',
+    borderRadius: radius.full,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    flexShrink: 0,
+  },
+  questRewardText: {
+    color: '#EBB73B',
+    fontSize: 11,
+    fontWeight: '900' as const,
+  },
+  questClaimedText: {
+    color: c.success,
+    fontSize: 11,
+    fontWeight: '800' as const,
+    textAlign: 'right' as const,
+  },
+  questClaimBtn: {
+    alignSelf: 'flex-end' as const,
   },
   boardCard: {
     gap: spacing.sm,

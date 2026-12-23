@@ -2,15 +2,24 @@ import React from 'react';
 import { Text, View, type ViewStyle } from 'react-native';
 import { AVATAR_MAP, AVATARS, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
+const FRAME_COLORS: Record<string, string> = {
+  frame_sky: '#4EB8F5',
+  frame_meadow: '#69C974',
+  frame_coral: '#F07A82',
+  frame_lavender: '#9D8DF5',
+  frame_gold: '#EBB73B',
+};
+
 interface AvatarProps {
   avatarKey?: string | null;
   size?: number;
   ringColor?: string;
+  frameCode?: string | null;
   presence?: 'online' | 'offline' | 'in_match';
   style?: ViewStyle;
 }
 
-export function Avatar({ avatarKey, size = 44, ringColor, presence, style }: AvatarProps) {
+export function Avatar({ avatarKey, size = 44, ringColor, frameCode, presence, style }: AvatarProps) {
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
   const def = (avatarKey && AVATAR_MAP[avatarKey]) || AVATARS[0];
@@ -21,6 +30,8 @@ export function Avatar({ avatarKey, size = 44, ringColor, presence, style }: Ava
       : presence === 'in_match'
         ? colors.warning
         : colors.textMuted;
+  const frameColor = frameCode ? FRAME_COLORS[frameCode] : undefined;
+  const activeRing = frameColor ?? ringColor;
 
   return (
     <View
@@ -31,9 +42,18 @@ export function Avatar({ avatarKey, size = 44, ringColor, presence, style }: Ava
           height: size,
           borderRadius: size / 2,
           backgroundColor: def.bg,
-          borderColor: ringColor ?? colors.surfaceBorder,
-          borderWidth: ringColor ? 2.5 : 1.5,
+          borderColor: activeRing ?? colors.surfaceBorder,
+          borderWidth: frameColor ? 3 : activeRing ? 2.5 : 1.5,
         },
+        frameColor
+          ? {
+              shadowColor: frameColor,
+              shadowOpacity: 0.55,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 0 },
+              elevation: 4,
+            }
+          : null,
         style,
       ]}
     >

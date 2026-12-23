@@ -38,6 +38,12 @@ export interface Profile {
   friend_code: string;
   is_test: boolean;
   is_admin?: boolean;
+  coins?: number;
+  player_number?: number;
+  equipped_frame?: string | null;
+  equipped_title?: string | null;
+  unlocked_cosmetics?: string[];
+  tags?: PlayerTag[];
   settings: ProfileSettings;
   username_changed_at: string | null;
   created_at: string;
@@ -167,6 +173,11 @@ export interface PublicPlayer {
   is_admin?: boolean;
   is_friend: boolean;
   online: boolean;
+  tags?: PlayerTag[];
+  equipped_frame?: string | null;
+  equipped_title?: string | null;
+  current_streak?: number;
+  player_number?: number;
 }
 
 export interface Friend extends PublicPlayer {
@@ -199,6 +210,11 @@ export interface LeaderRow {
   weekly_points?: number;
   is_me: boolean;
   is_admin?: boolean;
+  tags?: PlayerTag[];
+  equipped_frame?: string | null;
+  equipped_title?: string | null;
+  current_streak?: number;
+  player_number?: number;
 }
 
 export interface PlayerStats {
@@ -389,3 +405,35 @@ export interface AdminConfigItem {
   updated_at: string;
 }
 
+export interface PlayerTag {
+  code: string;
+  label: string;
+  color: string;
+  icon: string;
+}
+
+export interface DailyQuest {
+  code: string;
+  title_en: string;
+  title_ru: string;
+  icon: string;
+  reward_coins: number;
+  progress: number;
+  target: number;
+  claimed: boolean;
+}
+
+export interface CosmeticItem {
+  code: string;
+  slot: 'frame' | 'title';
+  name_en: string;
+  name_ru: string;
+  description_en: string;
+  description_ru: string;
+  price_coins: number;
+  required_achievement: string | null;
+  accent_color: string;
+  icon: string;
+  owned: boolean;
+  equipped: boolean;
+}

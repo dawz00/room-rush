@@ -16,7 +16,7 @@ import {
   Screen,
   useToast,
 } from '@/components/ui';
-import { APP_NAME, MODE_LIST } from '@/config/app';
+import { APP_NAME, APP_VERSION, MODE_LIST } from '@/config/app';
 import { trackEvent } from '@/lib/analytics';
 import {
   createLobby,
@@ -33,12 +33,14 @@ import type { Category, Invite, MatchHistoryRow, Mode } from '@/lib/types';
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function HomeScreen() {
-  const { profile, user, language, unreadCount, isAdmin, supabaseReady, t, refreshNotifications } =
+  const { profile, user, language, unreadCount, showAdminUI, supabaseReady, t, refreshNotifications } =
     useAuth();
   const { showToast } = useToast();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
 
+  const [selectedMode, setSelectedMode] = useState<Mode>('1v1');
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [playModeOpen, setPlayModeOpen] = useState(false);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [friendsModalOpen, setFriendsModalOpen] = useState(false);
@@ -166,7 +168,7 @@ export default function HomeScreen() {
       <View style={styles.topBar}>
         <View style={styles.playerChip}>
           <Pressable onPress={() => router.push('/(tabs)/profile')}>
-            <Avatar avatarKey={profile?.avatar} size={42} />
+            <Avatar avatarKey={profile?.avatar} size={42} frameCode={profile?.equipped_frame} />
           </Pressable>
           <View style={styles.playerMeta}>
             <View style={styles.handleRow}>
@@ -175,7 +177,7 @@ export default function HomeScreen() {
                   @{profile?.username ?? 'guest'}
                 </Text>
               </Pressable>
-              {isAdmin || profile?.is_admin ? (
+              {showAdminUI ? (
                 <AdminBadge compact onPress={() => router.push('/admin')} />
               ) : null}
             </View>
@@ -294,32 +296,106 @@ export default function HomeScreen() {
         </Text>
         <Button
           title={t('home.playNow')}
-          subtitle={`${t('home.playNowSub')} · 1v1`}
+          subtitle={`${t('home.playNowSub')} · ${t(`modes.${selectedMode}Short`)}`}
           size="xl"
-          onPress={() => setPlayModeOpen(true)}
+          onPress={() => handleStartMatchmaking(selectedMode)}
           leftIcon={<Ionicons name="flash" size={28} color={colors.inkOnLime} />}
           style={styles.playBtn}
         />
         <View style={styles.modeBadgesRow}>
-          {(['1v1', '2v2', 'ffa3', 'ffa4'] as Mode[]).map((m) => (
-            <Pressable
-              key={m}
-              onPress={() => handleStartMatchmaking(m)}
-              style={({ pressed }) => [
-                styles.modeChip,
-                m === '1v1' && styles.modeChipPrimary,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text
-                allowFontScaling={false}
-                style={[styles.modeChipText, m === '1v1' && styles.modeChipTextPrimary]}
+          {(['1v1', '2v2', 'ffa3', 'ffa4'] as Mode[]).map((m) => {
+            const active = m === selectedMode;
+            return (
+              <Pressable
+                key={m}
+                onPress={() => {
+                  setSelectedMode(m);
+                  setLobbyMode(m);
+                }}
+                style={({ pressed }) => [
+                  styles.modeChip,
+                  active && styles.modeChipPrimary,
+                  pressed && styles.pressed,
+                ]}
               >
-                {t(`modes.${m}Short`)}
-              </Text>
-            </Pressable>
-          ))}
+                {active ? (
+                  <Ionicons name="checkmark" size={12} color={colors.inkOnLime} />
+                ) : null}
+                <Text
+                  allowFontScaling={false}
+                  style={[styles.modeChipText, active && styles.modeChipTextPrimary]}
+                >
+                  {t(`modes.${m}Short`)}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
+
+        <View style={styles.catToggleWrap}>
+          <Pressable
+            onPress={() => setCategoriesOpen((v) => !v)}
+            style={({ pressed }) => [
+              styles.catToggleChip,
+              categoriesOpen && styles.catToggleChipOpen,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Ionicons
+              name="home-outline"
+              size={14}
+              color={categoriesOpen ? colors.neonLime : colors.textSecondary}
+            />
+            <Text allowFontScaling style={styles.catToggleText}>
+              {language === 'ru'
+                ? `Категории (${selectedCats.length}/${ALL_CATEGORIES.length})`
+                : `Categories (${selectedCats.length}/${ALL_CATEGORIES.length})`}
+            </Text>
+            <Ionicons
+              name={categoriesOpen ? 'chevron-up' : 'chevron-down'}
+              size={14}
+              color={colors.textSecondary}
+            />
+          </Pressable>
+        </View>
+
+        {categoriesOpen ? (
+          <Card style={styles.homeCatCard}>
+            <View style={styles.catHeaderRow}>
+              <Text allowFontScaling style={styles.sectionLabel}>
+                {language === 'ru' ? 'Комнаты у меня дома' : 'Rooms in my home'}
+              </Text>
+              <Pressable
+                onPress={() => setSelectedCats([...ALL_CATEGORIES])}
+                style={styles.resetChip}
+              >
+                <Text allowFontScaling style={styles.resetChipText}>
+                  {t('lobby.categoriesReset')}
+                </Text>
+              </Pressable>
+            </View>
+            <View style={styles.catGrid}>
+              {ALL_CATEGORIES.map((cat) => {
+                const active = selectedCats.includes(cat);
+                return (
+                  <Pressable
+                    key={cat}
+                    onPress={() => toggleCategory(cat)}
+                    style={[styles.catChip, active && styles.catChipActive]}
+                  >
+                    <CategoryArtwork category={cat} size={14} showFrame={false} />
+                    <Text
+                      allowFontScaling
+                      style={[styles.catChipText, active && styles.catChipTextActive]}
+                    >
+                      {t(`categories.${cat}`)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Card>
+        ) : null}
       </View>
 
       {/* Secondary Actions */}
@@ -359,7 +435,7 @@ export default function HomeScreen() {
             <View style={[styles.tileIcon, { backgroundColor: colors.accentSoft }]}>
               <Ionicons name="flame" size={22} color={colors.electricBlue} />
             </View>
-            <View style={styles.flex}>
+            <View style={[styles.flex, { minWidth: 0 }]}>
               <Text allowFontScaling style={styles.dailyTitle}>
                 {t('home.dailyChallenge')}
               </Text>
@@ -378,7 +454,7 @@ export default function HomeScreen() {
           <Text allowFontScaling style={styles.statValue}>
             {profile?.wins ?? 0}
           </Text>
-          <Text allowFontScaling style={styles.statLabel}>
+          <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
             {t('home.wins')}
           </Text>
         </Card>
@@ -386,26 +462,35 @@ export default function HomeScreen() {
           <Text allowFontScaling style={[styles.statValue, { color: colors.warning }]}>
             {profile?.current_streak ?? 0}
           </Text>
-          <Text allowFontScaling style={styles.statLabel}>
+          <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
             {t('home.streak')}
           </Text>
         </Card>
         <Card style={styles.statBox}>
-          <Text allowFontScaling style={[styles.statValue, { color: lastResultColor, fontSize: 16 }]}>
+          <Text
+            allowFontScaling
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.statValue, { color: lastResultColor, fontSize: 16 }]}
+          >
             {lastResultLabel}
           </Text>
-          <Text allowFontScaling style={styles.statLabel}>
+          <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
             {t('home.lastResult')}
           </Text>
         </Card>
       </View>
+
+      <Text allowFontScaling={false} style={styles.versionFooter}>
+        {APP_NAME} · v{APP_VERSION}
+      </Text>
 
       {/* Mode Picker for Quick Match */}
       <ModePickerModal
         visible={playModeOpen}
         onClose={() => setPlayModeOpen(false)}
         onSelect={handleStartMatchmaking}
-        selectedMode="1v1"
+        selectedMode={selectedMode}
       />
 
       {/* Play with Friends sheet */}
@@ -686,29 +771,72 @@ const makeStyles = (c: PaletteColors) => ({
   modeBadgesRow: {
     flexDirection: 'row' as const,
     justifyContent: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: spacing.xs,
-    marginTop: 2,
+    marginTop: 4,
   },
   modeChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 4,
+    backgroundColor: c.surface,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+    borderColor: c.surfaceBorder,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+  },
+  modeChipPrimary: {
+    backgroundColor: c.neonLime,
+    borderColor: c.neonLimeDark,
+  },
+  modeChipText: {
+    color: c.textSecondary,
+    fontSize: 12,
+    fontWeight: '800' as const,
+    letterSpacing: 0.4,
+  },
+  modeChipTextPrimary: {
+    color: c.inkOnLime,
+    fontWeight: '900' as const,
+  },
+  catToggleWrap: {
+    alignItems: 'center' as const,
+    marginTop: 2,
+  },
+  catToggleChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
     backgroundColor: c.surface,
     borderRadius: radius.full,
     borderWidth: 1,
     borderColor: c.surfaceBorder,
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 6,
   },
-  modeChipPrimary: {
-    backgroundColor: c.primarySoft,
+  catToggleChipOpen: {
     borderColor: c.neonLime,
+    backgroundColor: c.primarySoft,
   },
-  modeChipText: {
+  catToggleText: {
     color: c.textSecondary,
-    fontSize: 11,
-    fontWeight: '800' as const,
-    letterSpacing: 0.4,
+    fontSize: 12,
+    fontWeight: '700' as const,
+    flexShrink: 1,
   },
-  modeChipTextPrimary: {
-    color: c.neonLime,
+  homeCatCard: {
+    gap: spacing.sm,
+    padding: spacing.md,
+  },
+  versionFooter: {
+    color: c.textMuted,
+    fontSize: 11,
+    fontWeight: '700' as const,
+    textAlign: 'center' as const,
+    letterSpacing: 0.6,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
   },
   actionsGrid: {
     flexDirection: 'row' as const,

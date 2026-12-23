@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { ThemePickerModal } from '@/components/ThemePickerModal';
 import { Avatar, Button, Card, Screen, useToast } from '@/components/ui';
-import { SUPPORT_EMAIL } from '@/config/app';
+import { APP_VERSION, SUPPORT_EMAIL } from '@/config/app';
 import {
   deleteAccount,
   getBlockedUsers,
@@ -32,6 +32,8 @@ export default function SettingsScreen() {
     profile,
     language,
     isAdmin,
+    adminModeEnabled,
+    setAdminModeEnabled,
     supabaseReady,
     t,
     setLanguageLocal,
@@ -370,6 +372,32 @@ export default function SettingsScreen() {
         ) : null}
       </Card>
 
+      {isAdmin ? (
+        <Card accentColor={adminModeEnabled ? colors.neonLime : undefined} style={styles.card}>
+          <Text allowFontScaling style={styles.sectionLabel}>
+            {language === 'ru' ? 'РЕЖИМ АДМИНА' : 'ADMIN MODE'}
+          </Text>
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1, minWidth: 0, paddingRight: spacing.sm, gap: 2 }}>
+              <Text allowFontScaling style={styles.switchLabel}>
+                {language === 'ru' ? 'Режим админа' : 'Admin Mode'}
+              </Text>
+              <Text allowFontScaling style={styles.hint}>
+                {language === 'ru'
+                  ? 'Выключите, чтобы видеть игру глазами обычного игрока'
+                  : 'Turn OFF to preview and play like a normal player'}
+              </Text>
+            </View>
+            <Switch
+              value={adminModeEnabled}
+              onValueChange={(v) => void setAdminModeEnabled(v)}
+              trackColor={{ false: colors.surface2, true: colors.neonLime }}
+              thumbColor={colors.white}
+            />
+          </View>
+        </Card>
+      ) : null}
+
       <Card style={styles.card}>
         <Text allowFontScaling style={styles.sectionLabel}>
           {t('settings.dangerZone')}
@@ -377,6 +405,10 @@ export default function SettingsScreen() {
         <Button title={t('settings.signOut')} variant="secondary" onPress={handleSignOut} />
         <Button title={t('settings.deleteAccount')} variant="danger" onPress={handleDeleteAccount} />
       </Card>
+
+      <Text allowFontScaling={false} style={styles.versionFooter}>
+        ROOM RUSH · v{APP_VERSION}
+      </Text>
 
       <ThemePickerModal
         visible={themePickerOpen}
@@ -501,24 +533,26 @@ const makeStyles = (c: PaletteColors) => ({
     flexDirection: 'row' as const,
     justifyContent: 'space-between' as const,
     alignItems: 'center' as const,
+    gap: spacing.sm,
     paddingVertical: 4,
   },
-  switchLabel: { color: c.textPrimary, fontSize: 14, fontWeight: '600' as const },
+  switchLabel: { color: c.textPrimary, fontSize: 14, fontWeight: '600' as const, flexShrink: 1 },
   blockedRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: spacing.sm,
   },
-  blockedName: { color: c.textPrimary, fontSize: 14, fontWeight: '700' as const, flex: 1 },
+  blockedName: { color: c.textPrimary, fontSize: 14, fontWeight: '700' as const, flex: 1, minWidth: 0 },
   linkRow: {
     flexDirection: 'row' as const,
     justifyContent: 'space-between' as const,
     alignItems: 'center' as const,
+    gap: spacing.sm,
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: c.surfaceBorder,
   },
-  linkText: { color: c.textPrimary, fontSize: 14, fontWeight: '700' as const },
+  linkText: { color: c.textPrimary, fontSize: 14, fontWeight: '700' as const, flexShrink: 1 },
   pwaHeader: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
@@ -534,5 +568,13 @@ const makeStyles = (c: PaletteColors) => ({
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '600' as const,
+  },
+  versionFooter: {
+    color: c.textMuted,
+    fontSize: 11,
+    fontWeight: '700' as const,
+    textAlign: 'center' as const,
+    letterSpacing: 0.6,
+    paddingVertical: spacing.sm,
   },
 });

@@ -61,7 +61,7 @@ interface CapturedPhoto {
 
 export default function MatchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user, language, isAdmin, t } = useAuth();
+  const { user, language, showAdminUI, t } = useAuth();
   const { showToast } = useToast();
   const { colors, teamColors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
@@ -483,7 +483,7 @@ export default function MatchScreen() {
   ) : null;
 
   const adminSandboxBar =
-    isAdmin && state.test_mode && currentRound?.status === 'active' ? (
+    showAdminUI && state.test_mode && currentRound?.status === 'active' ? (
       <View style={styles.sandboxBar}>
         <View style={styles.sandboxBadge}>
           <Ionicons name="flask" size={12} color={colors.neonLime} />

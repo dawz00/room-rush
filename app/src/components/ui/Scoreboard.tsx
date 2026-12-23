@@ -91,6 +91,7 @@ const makeStyles = (c: PaletteColors) => ({
   },
   cell: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center' as const,
     backgroundColor: c.surface,
     borderRadius: radius.md,
@@ -106,6 +107,7 @@ const makeStyles = (c: PaletteColors) => ({
     fontWeight: '900' as const,
     letterSpacing: 0.5,
     textTransform: 'uppercase' as const,
+    maxWidth: '100%' as const,
   },
   score: {
     color: c.textPrimary,

@@ -11,7 +11,9 @@ import type {
   BlockedUser,
   Category,
   CategoryStat,
+  CosmeticItem,
   DailyChallengeState,
+  DailyQuest,
   Friend,
   FriendRequest,
   Invite,
@@ -376,3 +378,22 @@ export async function submitDailyPhoto(payload: {
   }
   return data;
 }
+
+// --- Daily Quests & Cosmetics Shop ---
+export const getDailyQuests = () => callRpc<DailyQuest[]>('get_daily_quests');
+
+export const claimDailyQuest = (code: string) =>
+  callRpc<{ claimed: boolean; reward_coins: number; coins: number }>('claim_daily_quest', {
+    p_code: code,
+  });
+
+export const getShopItems = () => callRpc<CosmeticItem[]>('get_shop_items');
+
+export const buyCosmetic = (code: string) =>
+  callRpc<{ coins: number; equipped?: boolean; already_owned?: boolean }>('buy_cosmetic', {
+    p_code: code,
+  });
+
+export const equipCosmetic = (code: string, slot: 'frame' | 'title') =>
+  callRpc<void>('equip_cosmetic', { p_code: code, p_slot: slot });
+

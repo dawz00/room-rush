@@ -129,6 +129,8 @@ const makeStyles = (c: PaletteColors) => ({
     fontWeight: '900' as const,
     textAlign: 'center' as const,
     letterSpacing: 0.5,
+    maxWidth: '100%' as const,
+    flexShrink: 1,
   },
   chips: {
     flexDirection: 'row' as const,
@@ -147,11 +149,13 @@ const makeStyles = (c: PaletteColors) => ({
     borderColor: c.surfaceBorder,
     paddingHorizontal: 10,
     paddingVertical: 4,
+    maxWidth: '100%' as const,
   },
   chipText: {
     color: c.textSecondary,
     fontSize: 11,
     fontWeight: '800' as const,
     letterSpacing: 0.5,
+    flexShrink: 1,
   },
 });

@@ -66,6 +66,7 @@ function RootNavigator() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="legal/[slug]" />
           <Stack.Screen name="daily" />
+          <Stack.Screen name="shop" />
           <Stack.Screen name="admin" />
         </Stack>
       </View>

@@ -5,6 +5,7 @@ import { Button, Card, Screen, useToast } from '@/components/ui';
 import { completeProfile, getFriendlyError } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import { isValidUsername } from '@/lib/gameRules';
+import { generateRandomIdentity } from '@/lib/randomName';
 import type { Language } from '@/lib/types';
 import { AVATARS, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
@@ -26,6 +27,13 @@ export default function ProfileSetupScreen() {
     void setLanguageLocal(next);
   };
 
+  const handleRandomName = () => {
+    const id = generateRandomIdentity();
+    setUsername(id.username);
+    setDisplayName(id.displayName);
+    setError(null);
+  };
+
   const handleSubmit = async () => {
     setError(null);
     const cleanUsername = username.trim().toLowerCase().replace(/^@/, '');
@@ -41,6 +49,22 @@ export default function ProfileSetupScreen() {
       showToast('🎉', 'success');
       router.replace('/(tabs)');
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      if (/USERNAME_TAKEN/i.test(msg)) {
+        const retry = generateRandomIdentity();
+        try {
+          await completeProfile(retry.username, retry.displayName, avatar, lang);
+          setUsername(retry.username);
+          setDisplayName(retry.displayName);
+          await refreshProfile();
+          showToast('🎉', 'success');
+          router.replace('/(tabs)');
+          return;
+        } catch (retryErr) {
+          setError(getFriendlyError(retryErr, lang));
+          return;
+        }
+      }
       setError(getFriendlyError(err, lang));
     } finally {
       setLoading(false);
@@ -59,9 +83,19 @@ export default function ProfileSetupScreen() {
       </View>
 
       <Card style={styles.card}>
-        <Text allowFontScaling style={styles.label}>
-          {t('profileSetup.username')}
-        </Text>
+        <View style={styles.usernameHeader}>
+          <Text allowFontScaling style={[styles.label, { marginTop: 0 }]}>
+            {t('profileSetup.username')}
+          </Text>
+          <Pressable
+            onPress={handleRandomName}
+            style={({ pressed }) => [styles.randomBtn, pressed && { opacity: 0.78 }]}
+          >
+            <Text allowFontScaling={false} style={styles.randomBtnText}>
+              {lang === 'ru' ? '🎲 Случайный ник' : '🎲 Random'}
+            </Text>
+          </Pressable>
+        </View>
         <View style={styles.handleInputWrap}>
           <Text style={styles.at}>@</Text>
           <TextInput
@@ -178,6 +212,26 @@ const makeStyles = (c: PaletteColors) => ({
     textTransform: 'uppercase' as const,
     letterSpacing: 0.6,
     marginTop: spacing.sm,
+  },
+  usernameHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  randomBtn: {
+    backgroundColor: c.primarySoft,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: c.neonLime,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  randomBtnText: {
+    color: c.neonLime,
+    fontSize: 11,
+    fontWeight: '900' as const,
   },
   handleInputWrap: {
     flexDirection: 'row' as const,

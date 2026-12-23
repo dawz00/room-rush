@@ -8,6 +8,7 @@ export { ItemCard } from './ItemCard';
 export { LoadingState, Skeleton } from './Loading';
 export { ModalSheet } from './ModalSheet';
 export { PlayerCard } from './PlayerCard';
+export { PlayerTags } from './PlayerTags';
 export { ProgressBar } from './ProgressBar';
 export { RankBadge } from './RankBadge';
 export { Scoreboard } from './Scoreboard';
