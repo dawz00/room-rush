@@ -42,6 +42,8 @@ export interface Profile {
   player_number?: number;
   equipped_frame?: string | null;
   equipped_title?: string | null;
+  equipped_pet?: string | null;
+  equipped_pet_tint?: string | null;
   unlocked_cosmetics?: string[];
   tags?: PlayerTag[];
   settings: ProfileSettings;
@@ -176,6 +178,8 @@ export interface PublicPlayer {
   tags?: PlayerTag[];
   equipped_frame?: string | null;
   equipped_title?: string | null;
+  equipped_pet?: string | null;
+  equipped_pet_tint?: string | null;
   current_streak?: number;
   player_number?: number;
 }
@@ -213,6 +217,8 @@ export interface LeaderRow {
   tags?: PlayerTag[];
   equipped_frame?: string | null;
   equipped_title?: string | null;
+  equipped_pet?: string | null;
+  equipped_pet_tint?: string | null;
   current_streak?: number;
   player_number?: number;
 }
@@ -425,7 +431,7 @@ export interface DailyQuest {
 
 export interface CosmeticItem {
   code: string;
-  slot: 'avatar' | 'frame' | 'title';
+  slot: 'avatar' | 'frame' | 'title' | 'pet';
   name_en: string;
   name_ru: string;
   description_en: string;

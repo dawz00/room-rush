@@ -1,6 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { Image, Text, View, type ImageSourcePropType, type ViewStyle } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, { ClipPath, Defs, Image as SvgImage, Polygon } from 'react-native-svg';
 import { AVATAR_MAP, AVATARS, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
@@ -29,6 +37,40 @@ export const AVATAR_BG_PRESETS: readonly { id: string; labelEn: string; labelRu:
   { id: 'slate', labelEn: 'Slate', labelRu: 'Сланец', color: '#5E728A' },
   { id: 'mint', labelEn: 'Mint', labelRu: 'Мята', color: '#49C7BA' },
   { id: 'honey', labelEn: 'Honey', labelRu: 'Мёд', color: '#EBB73B' },
+];
+
+export interface PetMeta {
+  code: string;
+  emoji: string;
+  defaultTint: string;
+  nameEn: string;
+  nameRu: string;
+}
+
+export const PET_MAP: Record<string, PetMeta> = {
+  pet_shiba: { code: 'pet_shiba', emoji: '🐕', defaultTint: '#EBB73B', nameEn: 'Mini Shiba', nameRu: 'Мини-сиба' },
+  pet_cat: { code: 'pet_cat', emoji: '🐈', defaultTint: '#F07A82', nameEn: 'Pocket Cat', nameRu: 'Карманный кот' },
+  pet_duck: { code: 'pet_duck', emoji: '🐥', defaultTint: '#E8C547', nameEn: 'Sunny Duck', nameRu: 'Солнечный утёнок' },
+  pet_penguin: { code: 'pet_penguin', emoji: '🐧', defaultTint: '#4EB8F5', nameEn: 'Ice Penguin', nameRu: 'Пингвинёнок' },
+  pet_fox: { code: 'pet_fox', emoji: '🦊', defaultTint: '#F59E56', nameEn: 'Tiny Fox', nameRu: 'Лисёнок' },
+  pet_turtle: { code: 'pet_turtle', emoji: '🐢', defaultTint: '#69C974', nameEn: 'Zen Turtle', nameRu: 'Черепашка' },
+  pet_slime: { code: 'pet_slime', emoji: '🫧', defaultTint: '#49C7BA', nameEn: 'Bubbly Slime', nameRu: 'Слаймик' },
+  pet_star: { code: 'pet_star', emoji: '⭐', defaultTint: '#F4D35E', nameEn: 'Glow Star', nameRu: 'Звёздочка' },
+  pet_blob: { code: 'pet_blob', emoji: '👾', defaultTint: '#9D8DF5', nameEn: 'Pixel Gremlin', nameRu: 'Пиксель-монстр' },
+  pet_koi: { code: 'pet_koi', emoji: '🐟', defaultTint: '#FF8C61', nameEn: 'Lucky Koi', nameRu: 'Карп удачи' },
+  pet_phoenix: { code: 'pet_phoenix', emoji: '🔥', defaultTint: '#E85D68', nameEn: 'Ember Chick', nameRu: 'Птенец феникса' },
+  pet_dragon: { code: 'pet_dragon', emoji: '🐲', defaultTint: '#D49A1A', nameEn: 'Mini Dragon', nameRu: 'Мини-дракончик' },
+};
+
+export const PET_TINT_PRESETS: readonly { id: string; color: string; labelEn: string; labelRu: string }[] = [
+  { id: 'sky', color: '#4EB8F5', labelEn: 'Sky', labelRu: 'Небо' },
+  { id: 'gold', color: '#EBB73B', labelEn: 'Gold', labelRu: 'Золото' },
+  { id: 'coral', color: '#F07A82', labelEn: 'Coral', labelRu: 'Коралл' },
+  { id: 'meadow', color: '#69C974', labelEn: 'Meadow', labelRu: 'Луг' },
+  { id: 'lavender', color: '#9D8DF5', labelEn: 'Lavender', labelRu: 'Лаванда' },
+  { id: 'mint', color: '#49C7BA', labelEn: 'Mint', labelRu: 'Мята' },
+  { id: 'sunset', color: '#F59E56', labelEn: 'Sunset', labelRu: 'Закат' },
+  { id: 'ember', color: '#E85D68', labelEn: 'Ember', labelRu: 'Уголь' },
 ];
 
 const DEFAULT_AVATAR_STYLE: AvatarStylePrefs = {
@@ -135,16 +177,16 @@ const FRAME_COLORS: Record<string, string> = {
   frame_obsidian: '#E85D68',
 };
 
-function buildPolygonPoints(shape: 'hex' | 'diamond', size: number, pad: number): string {
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = Math.max(2, size / 2 - pad);
+function buildPolygonPoints(shape: 'hex' | 'diamond', canvasSize: number, radius: number): string {
+  const cx = canvasSize / 2;
+  const cy = canvasSize / 2;
+  const r = Math.max(2, radius);
   if (shape === 'diamond') {
     return [
-      `${cx},${cy - r}`,
-      `${cx + r},${cy}`,
-      `${cx},${cy + r}`,
-      `${cx - r},${cy}`,
+      `${cx.toFixed(2)},${(cy - r).toFixed(2)}`,
+      `${(cx + r).toFixed(2)},${cy.toFixed(2)}`,
+      `${cx.toFixed(2)},${(cy + r).toFixed(2)}`,
+      `${(cx - r).toFixed(2)},${cy.toFixed(2)}`,
     ].join(' ');
   }
   const pts: string[] = [];
@@ -155,11 +197,93 @@ function buildPolygonPoints(shape: 'hex' | 'diamond', size: number, pad: number)
   return pts.join(' ');
 }
 
+function PetCompanionBadge({
+  pet,
+  tint,
+  avatarSize,
+  bgColor,
+}: {
+  pet: PetMeta;
+  tint: string;
+  avatarSize: number;
+  bgColor: string;
+}) {
+  const shouldFloat = avatarSize >= 52;
+  const petBadgeSize = Math.max(18, Math.round(avatarSize * 0.42));
+  const emojiSize = Math.max(11, Math.round(petBadgeSize * 0.62));
+  const offset = -Math.round(petBadgeSize * 0.24);
+  const floatY = useSharedValue(0);
+
+  useEffect(() => {
+    if (!shouldFloat) {
+      floatY.value = 0;
+      return;
+    }
+    floatY.value = withRepeat(
+      withSequence(
+        withTiming(-2.5, { duration: 1100, easing: Easing.inOut(Easing.ease) }),
+        withTiming(1.5, { duration: 1100, easing: Easing.inOut(Easing.ease) })
+      ),
+      -1,
+      true
+    );
+  }, [shouldFloat, floatY]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: floatY.value }],
+  }));
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          right: offset,
+          bottom: offset,
+          width: petBadgeSize,
+          height: petBadgeSize,
+          borderRadius: petBadgeSize / 2,
+          backgroundColor: bgColor,
+          borderWidth: 2,
+          borderColor: tint,
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 4,
+          shadowColor: tint,
+          shadowOpacity: 0.45,
+          shadowRadius: 4,
+          shadowOffset: { width: 0, height: 1 },
+          elevation: 3,
+        },
+        animStyle,
+      ]}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+          borderRadius: petBadgeSize / 2,
+          backgroundColor: `${tint}28`,
+        }}
+      />
+      <Text allowFontScaling={false} style={{ fontSize: emojiSize, lineHeight: emojiSize + 2 }}>
+        {pet.emoji}
+      </Text>
+    </Animated.View>
+  );
+}
+
 interface AvatarProps {
   avatarKey?: string | null;
   size?: number;
   ringColor?: string;
   frameCode?: string | null;
+  petCode?: string | null;
+  petTint?: string | null;
   shape?: AvatarShape;
   bgOverride?: string | null;
   presence?: 'online' | 'offline' | 'in_match';
@@ -171,6 +295,8 @@ export function Avatar({
   size = 44,
   ringColor,
   frameCode,
+  petCode,
+  petTint,
   shape = 'circle',
   bgOverride,
   presence,
@@ -184,6 +310,9 @@ export function Avatar({
   const resolvedKey = avatarKey ? avatarKey.replace(/^avatar_/, '') : '';
   const def = (resolvedKey && AVATAR_MAP[resolvedKey]) || AVATARS[0];
   const avatarImage = resolvedKey ? AVATAR_IMAGES[resolvedKey] : undefined;
+  const pet = petCode ? PET_MAP[petCode] : undefined;
+  const resolvedPetTint = petTint || pet?.defaultTint || colors.electricBlue;
+
   const dotSize = Math.max(10, Math.round(size * 0.26));
   const presenceColor =
     presence === 'online'
@@ -201,68 +330,110 @@ export function Avatar({
   const glowStyle = frameColor
     ? {
         shadowColor: frameColor,
-        shadowOpacity: 0.55,
-        shadowRadius: 8,
+        shadowOpacity: 0.5,
+        shadowRadius: 7,
         shadowOffset: { width: 0, height: 0 },
         elevation: 4,
       }
     : null;
 
+  const renderPresence = () =>
+    presence ? (
+      <View
+        style={[
+          styles.dot,
+          {
+            width: dotSize,
+            height: dotSize,
+            borderRadius: dotSize / 2,
+            backgroundColor: presenceColor,
+            top: pet ? -1 : undefined,
+            bottom: pet ? undefined : -1,
+            right: -1,
+          },
+        ]}
+      />
+    ) : null;
+
   if (shape === 'hex' || shape === 'diamond') {
-    const outerPoints = buildPolygonPoints(shape, size, borderWidth / 2);
-    const innerPoints = buildPolygonPoints(shape, size, borderWidth);
-    const emojiScale = shape === 'diamond' ? 0.42 : 0.48;
+    // Use a padded SVG canvas for the polygon glow so NO rectangular RN View shadow box appears.
+    const haloPad = frameColor ? 4 : 0;
+    const svgSize = size + haloPad * 2;
+    const baseRadius = size / 2 - borderWidth / 2;
+    const innerRadius = Math.max(4, size / 2 - borderWidth + 0.5);
+    const outerPoints = buildPolygonPoints(shape, svgSize, baseRadius);
+    const innerPoints = buildPolygonPoints(shape, svgSize, innerRadius);
+    const haloPoints = buildPolygonPoints(shape, svgSize, baseRadius + 1.5);
+    const emojiScale = shape === 'diamond' ? 0.38 : 0.46;
 
     return (
       <View
         style={[
           styles.wrap,
           { width: size, height: size },
-          glowStyle,
           style,
         ]}
       >
-        <Svg width={size} height={size}>
+        <Svg
+          width={svgSize}
+          height={svgSize}
+          style={haloPad ? { position: 'absolute', top: -haloPad, left: -haloPad } : undefined}
+        >
           <Defs>
             <ClipPath id={clipId}>
               <Polygon points={innerPoints} />
             </ClipPath>
           </Defs>
-          <Polygon
-            points={outerPoints}
-            fill={resolvedBg}
-            stroke={borderColor}
-            strokeWidth={borderWidth}
-            strokeLinejoin="round"
-          />
+
+          {/* Soft polygon-shaped halo when a frame is equipped */}
+          {frameColor ? (
+            <Polygon
+              points={haloPoints}
+              fill="none"
+              stroke={frameColor}
+              strokeOpacity={0.32}
+              strokeWidth={borderWidth + 4}
+              strokeLinejoin="round"
+            />
+          ) : null}
+
+          {/* Clipped background fill */}
+          <Polygon points={innerPoints} fill={resolvedBg} />
+
+          {/* Clipped 3D avatar image */}
           {avatarImage ? (
             <SvgImage
               href={avatarImage}
-              x={0}
-              y={0}
+              x={haloPad}
+              y={haloPad}
               width={size}
               height={size}
               preserveAspectRatio="xMidYMid slice"
               clipPath={`url(#${clipId})`}
             />
           ) : null}
+
+          {/* Crisp border stroke drawn ON TOP so the image never cuts into the border */}
+          <Polygon
+            points={outerPoints}
+            fill="none"
+            stroke={borderColor}
+            strokeWidth={borderWidth}
+            strokeLinejoin="round"
+          />
         </Svg>
         {!avatarImage ? (
           <View style={styles.emojiOverlay} pointerEvents="none">
             <Text style={{ fontSize: Math.round(size * emojiScale) }}>{def.emoji}</Text>
           </View>
         ) : null}
-        {presence ? (
-          <View
-            style={[
-              styles.dot,
-              {
-                width: dotSize,
-                height: dotSize,
-                borderRadius: dotSize / 2,
-                backgroundColor: presenceColor,
-              },
-            ]}
+        {renderPresence()}
+        {pet ? (
+          <PetCompanionBadge
+            pet={pet}
+            tint={resolvedPetTint}
+            avatarSize={size}
+            bgColor={colors.surface}
           />
         ) : null}
       </View>
@@ -302,17 +473,13 @@ export function Avatar({
       ) : (
         <Text style={{ fontSize: Math.round(size * 0.54) }}>{def.emoji}</Text>
       )}
-      {presence ? (
-        <View
-          style={[
-            styles.dot,
-            {
-              width: dotSize,
-              height: dotSize,
-              borderRadius: dotSize / 2,
-              backgroundColor: presenceColor,
-            },
-          ]}
+      {renderPresence()}
+      {pet ? (
+        <PetCompanionBadge
+          pet={pet}
+          tint={resolvedPetTint}
+          avatarSize={size}
+          bgColor={colors.surface}
         />
       ) : null}
     </View>
@@ -336,9 +503,8 @@ const makeStyles = (c: PaletteColors) => ({
   },
   dot: {
     position: 'absolute' as const,
-    right: -1,
-    bottom: -1,
     borderWidth: 2,
     borderColor: c.bg,
+    zIndex: 5,
   },
 });

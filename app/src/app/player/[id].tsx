@@ -119,6 +119,8 @@ export default function PlayerProfileScreen() {
           size={80}
           ringColor={divisionColors[p.rank_tier]}
           frameCode={p.equipped_frame}
+          petCode={p.equipped_pet}
+          petTint={p.equipped_pet_tint}
           presence={data.presence}
         />
         <Text allowFontScaling style={styles.name}>

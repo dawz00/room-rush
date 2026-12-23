@@ -187,6 +187,8 @@ export default function LeaderboardScreen() {
                 size={isFirst ? 56 : 44}
                 ringColor={accent}
                 frameCode={player.equipped_frame}
+                petCode={player.equipped_pet}
+                petTint={player.equipped_pet_tint}
               />
               <Text
                 allowFontScaling={false}
@@ -237,6 +239,8 @@ export default function LeaderboardScreen() {
         avatarKey={item.avatar}
         size={38}
         frameCode={item.equipped_frame}
+        petCode={item.equipped_pet}
+        petTint={item.equipped_pet_tint}
       />
       <View style={styles.meta}>
         <View style={styles.nameRow}>

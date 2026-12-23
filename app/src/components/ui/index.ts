@@ -4,8 +4,11 @@ export {
   AVATAR_BG_PRESETS,
   AVATAR_SHAPES,
   is3DAvatar,
+  PET_MAP,
+  PET_TINT_PRESETS,
   useAvatarStyle,
   type AvatarShape,
+  type PetMeta,
 } from './Avatar';
 export { Button } from './Button';
 export { Card } from './Card';

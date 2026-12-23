@@ -13,6 +13,8 @@ import {
   Card,
   CategoryArtwork,
   ModalSheet,
+  PET_MAP,
+  PET_TINT_PRESETS,
   PlayerTags,
   ProgressBar,
   RankBadge,
@@ -21,11 +23,13 @@ import {
   useToast,
 } from '@/components/ui';
 import {
+  equipCosmetic,
   getCategoryStats,
   getFriendlyError,
   getMatchHistory,
   getPlayerProfile,
   getRatingHistory,
+  setPetTint,
   updateProfile,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
@@ -79,6 +83,35 @@ export default function ProfileScreen() {
   const [ranksOpen, setRanksOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [savingAvatar, setSavingAvatar] = useState<string | null>(null);
+  const [savingPetTint, setSavingPetTint] = useState(false);
+
+  const handleSetPetTint = async (tint: string | null) => {
+    if (savingPetTint) return;
+    setSavingPetTint(true);
+    try {
+      await setPetTint(tint);
+      triggerHaptic('light');
+      await refreshProfile();
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setSavingPetTint(false);
+    }
+  };
+
+  const handleRemovePet = async () => {
+    if (savingPetTint || !profile?.equipped_pet) return;
+    setSavingPetTint(true);
+    try {
+      await equipCosmetic('', 'pet');
+      triggerHaptic('light');
+      await refreshProfile();
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setSavingPetTint(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -213,6 +246,8 @@ export default function ProfileScreen() {
           size={82}
           ringColor={divisionColors[divProg.tier]}
           frameCode={profile?.equipped_frame}
+          petCode={profile?.equipped_pet}
+          petTint={profile?.equipped_pet_tint}
           shape={avatarShape}
           bgOverride={avatarBgColor}
         />
@@ -529,6 +564,8 @@ export default function ProfileScreen() {
             size={84}
             ringColor={divisionColors[divProg.tier]}
             frameCode={profile?.equipped_frame}
+            petCode={profile?.equipped_pet}
+            petTint={profile?.equipped_pet_tint}
             shape={avatarShape}
             bgOverride={avatarBgColor}
           />
@@ -620,6 +657,55 @@ export default function ProfileScreen() {
             );
           })}
         </View>
+
+        {profile?.equipped_pet && PET_MAP[profile.equipped_pet] ? (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text allowFontScaling style={styles.pickerLabel}>
+                {language === 'ru'
+                  ? `Аура питомца (${PET_MAP[profile.equipped_pet].emoji} ${PET_MAP[profile.equipped_pet].nameRu})`
+                  : `Pet Aura (${PET_MAP[profile.equipped_pet].emoji} ${PET_MAP[profile.equipped_pet].nameEn})`}
+              </Text>
+              <Pressable
+                disabled={savingPetTint}
+                onPress={() => void handleRemovePet()}
+                hitSlop={8}
+              >
+                <Text allowFontScaling={false} style={{ color: colors.error, fontSize: 12, fontWeight: '800' }}>
+                  {language === 'ru' ? 'Убрать' : 'Remove'}
+                </Text>
+              </Pressable>
+            </View>
+            <View style={styles.bgSwatchesRow}>
+              <Pressable
+                disabled={savingPetTint}
+                onPress={() => void handleSetPetTint(null)}
+                style={[
+                  styles.bgSwatch,
+                  styles.bgSwatchAuto,
+                  !profile.equipped_pet_tint && styles.bgSwatchActive,
+                ]}
+              >
+                <Ionicons name="refresh" size={14} color={colors.textSecondary} />
+              </Pressable>
+              {PET_TINT_PRESETS.map((preset) => {
+                const active = profile.equipped_pet_tint === preset.color;
+                return (
+                  <Pressable
+                    key={preset.id}
+                    disabled={savingPetTint}
+                    onPress={() => void handleSetPetTint(preset.color)}
+                    style={[
+                      styles.bgSwatch,
+                      { backgroundColor: preset.color },
+                      active && styles.bgSwatchActive,
+                    ]}
+                  />
+                );
+              })}
+            </View>
+          </>
+        ) : null}
 
         <Button
           title={language === 'ru' ? 'Больше в Магазине' : 'More in Shop'}

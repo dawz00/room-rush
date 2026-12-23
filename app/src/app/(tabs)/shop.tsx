@@ -23,7 +23,7 @@ import { playSound, triggerHaptic } from '@/lib/feedback';
 import type { CosmeticItem, DailyGiftStatus } from '@/lib/types';
 import { AVATAR_MAP, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
-type ShopSlot = 'avatar' | 'frame' | 'title';
+type ShopSlot = 'avatar' | 'pet' | 'frame' | 'title';
 type ShopRarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 const RARITY_ORDER: Record<ShopRarity, number> = {
@@ -43,6 +43,7 @@ const RARITY_META: Record<ShopRarity, { color: string; labelRu: string; labelEn:
 const LEGENDARY_CODES = new Set([
   'avatar_dragon',
   'avatar_astronaut',
+  'pet_dragon',
   'title_legend',
   'frame_gold',
   'title_rush',
@@ -54,6 +55,9 @@ const EPIC_CODES = new Set([
   'avatar_wizard',
   'avatar_dino',
   'avatar_ghost',
+  'pet_phoenix',
+  'pet_koi',
+  'pet_blob',
   'frame_obsidian',
   'frame_aurora',
   'title_flash',
@@ -66,6 +70,10 @@ const RARE_CODES = new Set([
   'avatar_pirate',
   'avatar_chef',
   'avatar_detective',
+  'pet_star',
+  'pet_slime',
+  'pet_fox',
+  'pet_penguin',
   'frame_sky',
   'frame_coral',
   'frame_lavender',
@@ -97,7 +105,7 @@ function chunkPairs<T>(arr: T[]): [T, T | undefined][] {
 }
 
 export default function ShopTabScreen() {
-  const { profile, language, supabaseReady, refreshProfile } = useAuth();
+  const { profile, language, showAdminUI, supabaseReady, refreshProfile } = useAuth();
   const { showToast } = useToast();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
@@ -241,7 +249,7 @@ export default function ShopTabScreen() {
     setBusyCode(item.code);
     try {
       if (!item.owned) {
-        if (item.required_achievement) {
+        if (!showAdminUI && item.required_achievement) {
           showToast(
             language === 'ru'
               ? `Откроется за достижение: ${item.required_achievement}`
@@ -250,7 +258,7 @@ export default function ShopTabScreen() {
           );
           return;
         }
-        if (coins < item.price_coins) {
+        if (!showAdminUI && coins < item.price_coins) {
           showToast(
             language === 'ru' ? 'Недостаточно монет' : 'Not enough coins',
             'error'
@@ -260,7 +268,16 @@ export default function ShopTabScreen() {
         await buyCosmetic(item.code);
         playSound('success');
         triggerHaptic('success');
-        showToast(language === 'ru' ? 'Куплено!' : 'Purchased!', 'success');
+        showToast(
+          showAdminUI
+            ? language === 'ru'
+              ? 'Открыто бесплатно (админ)!'
+              : 'Unlocked free (admin)!'
+            : language === 'ru'
+              ? 'Куплено!'
+              : 'Purchased!',
+          'success'
+        );
       } else {
         const nextCode = item.equipped ? '' : item.code;
         await equipCosmetic(nextCode, item.slot);
@@ -279,16 +296,19 @@ export default function ShopTabScreen() {
     const name = language === 'ru' ? item.name_ru : item.name_en;
     const desc = language === 'ru' ? item.description_ru : item.description_en;
     const accent = item.accent_color || colors.neonLime;
-    const isAchievementOnly = !item.owned && Boolean(item.required_achievement);
-    const canAfford = coins >= item.price_coins;
+    const isAchievementOnly = !showAdminUI && !item.owned && Boolean(item.required_achievement);
+    const canAfford = showAdminUI || coins >= item.price_coins;
     const avatarKey = item.slot === 'avatar' ? resolveAvatarKey(item) : null;
     const show3DBadge = item.slot === 'avatar' && is3DAvatar(avatarKey);
     const isAvatarEquipped = item.slot === 'avatar' && item.equipped;
     const rarity = getItemRarity(item.code);
     const rarityMeta = RARITY_META[rarity];
 
-    let actionLabel =
-      language === 'ru'
+    let actionLabel = showAdminUI
+      ? language === 'ru'
+        ? 'БЕСПЛ. (АДМИН)'
+        : 'FREE (ADMIN)'
+      : language === 'ru'
         ? `КУПИТЬ ${item.price_coins}`
         : `BUY ${item.price_coins}`;
     let actionVariant: 'primary' | 'secondary' | 'blue' = 'primary';
@@ -373,6 +393,14 @@ export default function ShopTabScreen() {
                 <Text style={styles.emojiFallbackText}>{item.icon || '✨'}</Text>
               </View>
             )
+          ) : item.slot === 'pet' ? (
+            <Avatar
+              avatarKey={profile?.avatar}
+              size={58}
+              frameCode={profile?.equipped_frame}
+              petCode={item.code}
+              petTint={item.equipped ? profile?.equipped_pet_tint : item.accent_color}
+            />
           ) : item.slot === 'frame' ? (
             <Avatar
               avatarKey={profile?.avatar}
@@ -436,11 +464,12 @@ export default function ShopTabScreen() {
           </View>
         </View>
 
-        {/* 3 Slot Tabs */}
+        {/* 4 Slot Tabs */}
         <View style={styles.segment}>
           {(
             [
               { id: 'avatar' as const, label: language === 'ru' ? 'Аватарки' : 'Avatars' },
+              { id: 'pet' as const, label: language === 'ru' ? 'Питомцы' : 'Pets' },
               { id: 'frame' as const, label: language === 'ru' ? 'Рамки' : 'Frames' },
               { id: 'title' as const, label: language === 'ru' ? 'Звания' : 'Titles' },
             ]
@@ -452,7 +481,12 @@ export default function ShopTabScreen() {
                 onPress={() => setSlot(tab.id)}
                 style={[styles.segBtn, active && styles.segActive]}
               >
-                <Text allowFontScaling style={[styles.segText, active && styles.segTextActive]}>
+                <Text
+                  allowFontScaling={false}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[styles.segText, active && styles.segTextActive]}
+                >
                   {tab.label}
                 </Text>
               </Pressable>
@@ -637,7 +671,7 @@ const makeStyles = (c: PaletteColors) => ({
   },
   segText: {
     color: c.textSecondary,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800' as const,
   },
   segTextActive: {

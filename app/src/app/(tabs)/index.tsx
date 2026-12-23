@@ -207,7 +207,13 @@ export default function HomeScreen() {
       <View style={styles.topBar}>
         <View style={styles.playerChip}>
           <Pressable onPress={() => router.push('/(tabs)/profile')}>
-            <Avatar avatarKey={profile?.avatar} size={42} frameCode={profile?.equipped_frame} />
+            <Avatar
+              avatarKey={profile?.avatar}
+              size={42}
+              frameCode={profile?.equipped_frame}
+              petCode={profile?.equipped_pet}
+              petTint={profile?.equipped_pet_tint}
+            />
           </Pressable>
           <View style={styles.playerMeta}>
             <View style={styles.handleRow}>
