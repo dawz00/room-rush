@@ -189,6 +189,7 @@ export default function LeaderboardScreen() {
                 frameCode={player.equipped_frame}
                 petCode={player.equipped_pet}
                 petTint={player.equipped_pet_tint}
+                hatCode={player.equipped_hat}
               />
               <Text
                 allowFontScaling={false}
@@ -241,6 +242,7 @@ export default function LeaderboardScreen() {
         frameCode={item.equipped_frame}
         petCode={item.equipped_pet}
         petTint={item.equipped_pet_tint}
+        hatCode={item.equipped_hat}
       />
       <View style={styles.meta}>
         <View style={styles.nameRow}>

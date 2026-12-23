@@ -73,6 +73,33 @@ export const PET_TINT_PRESETS: readonly { id: string; color: string; labelEn: st
   { id: 'ember', color: '#E85D68', labelEn: 'Ember', labelRu: 'Уголь' },
 ];
 
+export interface HatMeta {
+  code: string;
+  emoji: string;
+  nameEn: string;
+  nameRu: string;
+  /** 'top' sits on the crown of the avatar; 'face' sits slightly lower (e.g. shades/headset). */
+  placement?: 'top' | 'face' | 'side';
+  tiltDeg?: number;
+}
+
+export const HAT_MAP: Record<string, HatMeta> = {
+  hat_cap: { code: 'hat_cap', emoji: '🧢', nameEn: 'Blue Cap', nameRu: 'Кепка', placement: 'top', tiltDeg: -10 },
+  hat_bow: { code: 'hat_bow', emoji: '🎀', nameEn: 'Cute Bow', nameRu: 'Бантик', placement: 'side', tiltDeg: 14 },
+  hat_leaf: { code: 'hat_leaf', emoji: '🌱', nameEn: 'Sprout', nameRu: 'Росточек', placement: 'top', tiltDeg: 4 },
+  hat_flower: { code: 'hat_flower', emoji: '🌸', nameEn: 'Blossom', nameRu: 'Цветочек', placement: 'side', tiltDeg: 10 },
+  hat_sunglasses: { code: 'hat_sunglasses', emoji: '🕶️', nameEn: 'Shades', nameRu: 'Очки', placement: 'face', tiltDeg: 0 },
+  hat_party: { code: 'hat_party', emoji: '🥳', nameEn: 'Party Cone', nameRu: 'Колпак', placement: 'top', tiltDeg: 8 },
+  hat_beanie: { code: 'hat_beanie', emoji: '🧶', nameEn: 'Cozy Beanie', nameRu: 'Шапочка', placement: 'top', tiltDeg: -6 },
+  hat_headband: { code: 'hat_headband', emoji: '🎧', nameEn: 'Pro Headset', nameRu: 'Наушники', placement: 'top', tiltDeg: 0 },
+  hat_beret: { code: 'hat_beret', emoji: '🎨', nameEn: 'Artist Beret', nameRu: 'Берет', placement: 'side', tiltDeg: -12 },
+  hat_pirate: { code: 'hat_pirate', emoji: '🏴‍☠️', nameEn: 'Pirate Hat', nameRu: 'Треуголка', placement: 'top', tiltDeg: -8 },
+  hat_tophat: { code: 'hat_tophat', emoji: '🎩', nameEn: 'Top Hat', nameRu: 'Цилиндр', placement: 'top', tiltDeg: 6 },
+  hat_wizard: { code: 'hat_wizard', emoji: '🧙', nameEn: 'Wizard Hat', nameRu: 'Колпак мага', placement: 'top', tiltDeg: -4 },
+  hat_halo: { code: 'hat_halo', emoji: '😇', nameEn: 'Golden Halo', nameRu: 'Нимб', placement: 'top', tiltDeg: 0 },
+  hat_crown: { code: 'hat_crown', emoji: '👑', nameEn: 'Royal Crown', nameRu: 'Корона', placement: 'top', tiltDeg: -5 },
+};
+
 const DEFAULT_AVATAR_STYLE: AvatarStylePrefs = {
   shape: 'circle',
   bgColor: null,
@@ -296,6 +323,7 @@ interface AvatarProps {
   frameCode?: string | null;
   petCode?: string | null;
   petTint?: string | null;
+  hatCode?: string | null;
   shape?: AvatarShape;
   bgOverride?: string | null;
   presence?: 'online' | 'offline' | 'in_match';
@@ -309,6 +337,7 @@ export function Avatar({
   frameCode,
   petCode,
   petTint,
+  hatCode,
   shape = 'circle',
   bgOverride,
   presence,
@@ -323,6 +352,7 @@ export function Avatar({
   const def = (resolvedKey && AVATAR_MAP[resolvedKey]) || AVATARS[0];
   const avatarImage = resolvedKey ? AVATAR_IMAGES[resolvedKey] : undefined;
   const pet = petCode ? PET_MAP[petCode] : undefined;
+  const hat = hatCode ? HAT_MAP[hatCode] : undefined;
   const resolvedPetTint = petTint || pet?.defaultTint || colors.electricBlue;
 
   const dotSize = Math.max(10, Math.round(size * 0.26));
@@ -350,8 +380,39 @@ export function Avatar({
       }
     : null;
 
-  const renderCrown = () =>
-    frameMeta?.crown ? (
+  const renderCrown = () => {
+    if (hat) {
+      const placement = hat.placement ?? 'top';
+      const fontSize =
+        placement === 'face'
+          ? Math.max(15, Math.round(size * 0.44))
+          : Math.max(15, Math.round(size * 0.42));
+      const tilt = hat.tiltDeg ? `${hat.tiltDeg}deg` : '0deg';
+      const posStyle =
+        placement === 'face'
+          ? { top: Math.round(size * 0.20), alignSelf: 'center' as const }
+          : placement === 'side'
+            ? { top: -Math.round(size * 0.14), left: -Math.round(size * 0.06) }
+            : { top: -Math.round(size * 0.28), alignSelf: 'center' as const };
+      return (
+        <Text
+          pointerEvents="none"
+          allowFontScaling={false}
+          style={[
+            {
+              position: 'absolute',
+              fontSize,
+              zIndex: 6,
+              transform: [{ rotate: tilt }],
+            },
+            posStyle,
+          ]}
+        >
+          {hat.emoji}
+        </Text>
+      );
+    }
+    return frameMeta?.crown ? (
       <Text
         pointerEvents="none"
         allowFontScaling={false}
@@ -366,6 +427,7 @@ export function Avatar({
         👑
       </Text>
     ) : null;
+  };
 
   const renderPresence = () =>
     presence ? (

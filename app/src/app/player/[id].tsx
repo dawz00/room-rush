@@ -121,6 +121,7 @@ export default function PlayerProfileScreen() {
           frameCode={p.equipped_frame}
           petCode={p.equipped_pet}
           petTint={p.equipped_pet_tint}
+          hatCode={p.equipped_hat}
           presence={data.presence}
         />
         <Text allowFontScaling style={styles.name}>

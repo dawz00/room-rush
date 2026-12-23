@@ -240,48 +240,69 @@ async function verifyWithOpenAI(req: VerificationRequest, apiKey: string): Promi
 
 async function verifyWithGemini(req: VerificationRequest, apiKey: string): Promise<VerificationResponse> {
   const started = Date.now();
-  const model = Deno.env.get('GEMINI_VISION_MODEL') ?? 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const primary = (Deno.env.get('GEMINI_VISION_MODEL') ?? 'gemini-2.5-flash').trim();
+  const configuredFallbacks = (Deno.env.get('GEMINI_FALLBACK_MODELS') ?? '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const fallbackList = configuredFallbacks.length
+    ? configuredFallbacks
+    : ['gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+  const modelsToTry = Array.from(new Set([primary, ...fallbackList]));
   const prompt = buildSystemPrompt(req.target);
 
-  const res = await fetchWithTimeout(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: prompt },
-            { inline_data: { mime_type: req.mimeType, data: req.imageBase64 } },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0,
-        response_mime_type: 'application/json',
-        maxOutputTokens: 120,
-        ...(model.includes('2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-      },
-    }),
-  });
+  let lastStatus = 0;
+  let lastModel = primary;
 
-  const latency = Date.now() - started;
-  if (!res.ok) {
-    return {
-      accepted: false,
-      confidence: 0,
-      detected_object: 'error',
-      target_object: req.target.name_en.toLowerCase(),
-      reason_code: 'PROVIDER_ERROR',
-      message_key: messageKeyForReason('PROVIDER_ERROR'),
-      provider: 'gemini',
-      latency_ms: latency,
-      raw: { http_status: res.status },
-    };
+  for (const model of modelsToTry) {
+    lastModel = model;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: req.mimeType, data: req.imageBase64 } },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0,
+          response_mime_type: 'application/json',
+          maxOutputTokens: 120,
+          ...(model.includes('2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+        },
+      }),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+      return normalizeModelResult(text, req, 'gemini', Date.now() - started);
+    }
+
+    lastStatus = res.status;
+    // Retry next free-tier model on rate limit (429), model unavailable (404), or transient server error (5xx)
+    if (res.status === 429 || res.status === 404 || res.status >= 500) {
+      continue;
+    }
+    break;
   }
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-  return normalizeModelResult(text, req, 'gemini', latency);
+
+  return {
+    accepted: false,
+    confidence: 0,
+    detected_object: 'error',
+    target_object: req.target.name_en.toLowerCase(),
+    reason_code: 'PROVIDER_ERROR',
+    message_key: messageKeyForReason('PROVIDER_ERROR'),
+    provider: 'gemini',
+    latency_ms: Date.now() - started,
+    raw: { http_status: lastStatus, model: lastModel, tried: modelsToTry },
+  };
 }
 
 function verifyWithMock(req: VerificationRequest): VerificationResponse {

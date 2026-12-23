@@ -3,11 +3,13 @@ export {
   Avatar,
   AVATAR_BG_PRESETS,
   AVATAR_SHAPES,
+  HAT_MAP,
   is3DAvatar,
   PET_MAP,
   PET_TINT_PRESETS,
   useAvatarStyle,
   type AvatarShape,
+  type HatMeta,
   type PetMeta,
 } from './Avatar';
 export { Button } from './Button';

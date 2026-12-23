@@ -23,7 +23,7 @@ import { playSound, triggerHaptic } from '@/lib/feedback';
 import type { CosmeticItem, DailyGiftStatus } from '@/lib/types';
 import { AVATAR_MAP, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
-type ShopSlot = 'avatar' | 'pet' | 'frame' | 'title';
+type ShopSlot = 'avatar' | 'hat' | 'pet' | 'frame' | 'title';
 type ShopRarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 const RARITY_ORDER: Record<ShopRarity, number> = {
@@ -44,6 +44,8 @@ const LEGENDARY_CODES = new Set([
   'avatar_dragon',
   'avatar_astronaut',
   'pet_dragon',
+  'hat_crown',
+  'hat_halo',
   'title_legend',
   'frame_gold',
   'frame_crown',
@@ -59,6 +61,9 @@ const EPIC_CODES = new Set([
   'pet_phoenix',
   'pet_koi',
   'pet_blob',
+  'hat_wizard',
+  'hat_tophat',
+  'hat_pirate',
   'frame_obsidian',
   'frame_aurora',
   'frame_solar',
@@ -77,6 +82,10 @@ const RARE_CODES = new Set([
   'pet_slime',
   'pet_fox',
   'pet_penguin',
+  'hat_beret',
+  'hat_headband',
+  'hat_beanie',
+  'hat_party',
   'frame_sky',
   'frame_coral',
   'frame_lavender',
@@ -422,6 +431,15 @@ export default function ShopTabScreen() {
                 <Text style={styles.emojiFallbackText}>{item.icon || '✨'}</Text>
               </View>
             )
+          ) : item.slot === 'hat' ? (
+            <Avatar
+              avatarKey={profile?.avatar}
+              size={58}
+              frameCode={profile?.equipped_frame}
+              petCode={profile?.equipped_pet}
+              petTint={profile?.equipped_pet_tint}
+              hatCode={item.code}
+            />
           ) : item.slot === 'pet' ? (
             <Avatar
               avatarKey={profile?.avatar}
@@ -493,14 +511,19 @@ export default function ShopTabScreen() {
           </View>
         </View>
 
-        {/* 4 Slot Tabs */}
-        <View style={styles.segment}>
+        {/* 5 Scrollable Slot Tabs */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+        >
           {(
             [
-              { id: 'avatar' as const, label: language === 'ru' ? 'Аватарки' : 'Avatars' },
-              { id: 'pet' as const, label: language === 'ru' ? 'Питомцы' : 'Pets' },
-              { id: 'frame' as const, label: language === 'ru' ? 'Рамки' : 'Frames' },
-              { id: 'title' as const, label: language === 'ru' ? 'Звания' : 'Titles' },
+              { id: 'avatar' as const, label: language === 'ru' ? 'Аватарки' : 'Avatars', icon: '😎' },
+              { id: 'hat' as const, label: language === 'ru' ? 'Шапки' : 'Hats', icon: '🧢' },
+              { id: 'pet' as const, label: language === 'ru' ? 'Питомцы' : 'Pets', icon: '🐕' },
+              { id: 'frame' as const, label: language === 'ru' ? 'Рамки' : 'Frames', icon: '✨' },
+              { id: 'title' as const, label: language === 'ru' ? 'Звания' : 'Titles', icon: '🏷️' },
             ]
           ).map((tab) => {
             const active = slot === tab.id;
@@ -508,12 +531,23 @@ export default function ShopTabScreen() {
               <Pressable
                 key={tab.id}
                 onPress={() => setSlot(tab.id)}
-                style={[styles.segBtn, active && styles.segActive]}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderBottomWidth: 3,
+                  borderColor: active ? colors.neonLime : colors.surfaceBorder,
+                  backgroundColor: active ? colors.neonLime : colors.surface,
+                }}
               >
+                <Text style={{ fontSize: 13 }}>{tab.icon}</Text>
                 <Text
                   allowFontScaling={false}
                   numberOfLines={1}
-                  adjustsFontSizeToFit
                   style={[styles.segText, active && styles.segTextActive]}
                 >
                   {tab.label}
@@ -521,7 +555,7 @@ export default function ShopTabScreen() {
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
         {/* Rarity Filter Chips */}
         <ScrollView

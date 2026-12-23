@@ -12,6 +12,7 @@ import {
   Button,
   Card,
   CategoryArtwork,
+  HAT_MAP,
   ModalSheet,
   PET_MAP,
   PET_TINT_PRESETS,
@@ -248,6 +249,7 @@ export default function ProfileScreen() {
           frameCode={profile?.equipped_frame}
           petCode={profile?.equipped_pet}
           petTint={profile?.equipped_pet_tint}
+          hatCode={profile?.equipped_hat}
           shape={avatarShape}
           bgOverride={avatarBgColor}
         />
@@ -631,9 +633,41 @@ export default function ProfileScreen() {
             frameCode={profile?.equipped_frame}
             petCode={profile?.equipped_pet}
             petTint={profile?.equipped_pet_tint}
+            hatCode={profile?.equipped_hat}
             shape={avatarShape}
             bgOverride={avatarBgColor}
           />
+          {profile?.equipped_hat && HAT_MAP[profile.equipped_hat] ? (
+            <Pressable
+              disabled={savingPetTint}
+              onPress={() => {
+                setSavingPetTint(true);
+                void equipCosmetic('', 'hat')
+                  .then(() => {
+                    triggerHaptic('light');
+                    return refreshProfile();
+                  })
+                  .catch((err) => showToast(getFriendlyError(err, language), 'error'))
+                  .finally(() => setSavingPetTint(false));
+              }}
+              style={{
+                marginTop: 8,
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: radius.full,
+                backgroundColor: colors.surface2,
+                borderWidth: 1,
+                borderColor: colors.surfaceBorder,
+              }}
+            >
+              <Text allowFontScaling={false} style={{ color: colors.textSecondary, fontSize: 11, fontWeight: '800' }}>
+                {HAT_MAP[profile.equipped_hat].emoji}{' '}
+                {language === 'ru'
+                  ? `Снять: ${HAT_MAP[profile.equipped_hat].nameRu}`
+                  : `Remove: ${HAT_MAP[profile.equipped_hat].nameEn}`}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
 
         <Text allowFontScaling style={styles.pickerLabel}>
