@@ -213,6 +213,7 @@ export default function HomeScreen() {
               petCode={profile?.equipped_pet}
               petTint={profile?.equipped_pet_tint}
               hatCode={profile?.equipped_hat}
+              handCode={profile?.equipped_hand}
             />
           </Pressable>
           <View style={styles.playerMeta}>

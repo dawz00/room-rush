@@ -190,6 +190,7 @@ export default function LeaderboardScreen() {
                 petCode={player.equipped_pet}
                 petTint={player.equipped_pet_tint}
                 hatCode={player.equipped_hat}
+                handCode={player.equipped_hand}
               />
               <Text
                 allowFontScaling={false}
@@ -243,6 +244,7 @@ export default function LeaderboardScreen() {
         petCode={item.equipped_pet}
         petTint={item.equipped_pet_tint}
         hatCode={item.equipped_hat}
+        handCode={item.equipped_hand}
       />
       <View style={styles.meta}>
         <View style={styles.nameRow}>

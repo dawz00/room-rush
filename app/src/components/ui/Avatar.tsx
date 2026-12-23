@@ -93,11 +93,34 @@ export const HAT_MAP: Record<string, HatMeta> = {
   hat_beanie: { code: 'hat_beanie', emoji: '🧶', nameEn: 'Cozy Beanie', nameRu: 'Шапочка', placement: 'top', tiltDeg: -6 },
   hat_headband: { code: 'hat_headband', emoji: '🎧', nameEn: 'Pro Headset', nameRu: 'Наушники', placement: 'top', tiltDeg: 0 },
   hat_beret: { code: 'hat_beret', emoji: '🎨', nameEn: 'Artist Beret', nameRu: 'Берет', placement: 'side', tiltDeg: -12 },
-  hat_pirate: { code: 'hat_pirate', emoji: '🏴‍☠️', nameEn: 'Pirate Hat', nameRu: 'Треуголка', placement: 'top', tiltDeg: -8 },
+  hat_pirate: { code: 'hat_pirate', emoji: '⚓', nameEn: 'Captain Crest', nameRu: 'Знак капитана', placement: 'top', tiltDeg: -8 },
   hat_tophat: { code: 'hat_tophat', emoji: '🎩', nameEn: 'Top Hat', nameRu: 'Цилиндр', placement: 'top', tiltDeg: 6 },
-  hat_wizard: { code: 'hat_wizard', emoji: '🧙', nameEn: 'Wizard Hat', nameRu: 'Колпак мага', placement: 'top', tiltDeg: -4 },
+  hat_wizard: { code: 'hat_wizard', emoji: '🌙', nameEn: 'Moon Charm', nameRu: 'Лунный знак', placement: 'top', tiltDeg: -4 },
   hat_halo: { code: 'hat_halo', emoji: '😇', nameEn: 'Golden Halo', nameRu: 'Нимб', placement: 'top', tiltDeg: 0 },
   hat_crown: { code: 'hat_crown', emoji: '👑', nameEn: 'Royal Crown', nameRu: 'Корона', placement: 'top', tiltDeg: -5 },
+};
+
+export interface HandMeta {
+  code: string;
+  emoji: string;
+  accent: string;
+  nameEn: string;
+  nameRu: string;
+}
+
+export const HAND_MAP: Record<string, HandMeta> = {
+  hand_spoon: { code: 'hand_spoon', emoji: '🥄', accent: '#9AB0CA', nameEn: 'Battle Spoon', nameRu: 'Боевая ложка' },
+  hand_plunger: { code: 'hand_plunger', emoji: '🪠', accent: '#E07A5F', nameEn: 'Justice Plunger', nameRu: 'Вантуз правосудия' },
+  hand_broom: { code: 'hand_broom', emoji: '🧹', accent: '#D49A1A', nameEn: 'Speed Broom', nameRu: 'Метла скорости' },
+  hand_flashlight: { code: 'hand_flashlight', emoji: '🔦', accent: '#F4D35E', nameEn: 'Room Torch', nameRu: 'Фонарик' },
+  hand_pan: { code: 'hand_pan', emoji: '🍳', accent: '#5E728A', nameEn: 'Golden Pan', nameRu: 'Сковорода' },
+  hand_magnifier: { code: 'hand_magnifier', emoji: '🔎', accent: '#4EB8F5', nameEn: 'Spy Glass', nameRu: 'Лупа сыщика' },
+  hand_shield: { code: 'hand_shield', emoji: '🛡️', accent: '#639BF5', nameEn: 'Rival Shield', nameRu: 'Щит' },
+  hand_sword: { code: 'hand_sword', emoji: '⚔️', accent: '#49C7BA', nameEn: 'Rush Blade', nameRu: 'Меч раша' },
+  hand_wand: { code: 'hand_wand', emoji: '🪄', accent: '#9D8DF5', nameEn: 'Magic Wand', nameRu: 'Палочка' },
+  hand_trident: { code: 'hand_trident', emoji: '🔱', accent: '#46C792', nameEn: 'Sea Trident', nameRu: 'Трезубец' },
+  hand_trophy: { code: 'hand_trophy', emoji: '🏆', accent: '#EBB73B', nameEn: 'Rush Cup', nameRu: 'Кубок' },
+  hand_lightning: { code: 'hand_lightning', emoji: '⚡', accent: '#FFD166', nameEn: 'Bolt Staff', nameRu: 'Жезл молнии' },
 };
 
 const DEFAULT_AVATAR_STYLE: AvatarStylePrefs = {
@@ -316,6 +339,84 @@ function PetCompanionBadge({
   );
 }
 
+function HandItemBadge({
+  hand,
+  avatarSize,
+  bgColor,
+}: {
+  hand: HandMeta;
+  avatarSize: number;
+  bgColor: string;
+}) {
+  const shouldSway = avatarSize >= 52;
+  const badgeSize = Math.max(18, Math.round(avatarSize * 0.40));
+  const emojiSize = Math.max(11, Math.round(badgeSize * 0.62));
+  const offset = -Math.round(badgeSize * 0.28);
+  const rot = useSharedValue(-8);
+
+  useEffect(() => {
+    if (!shouldSway) {
+      rot.value = -8;
+      return;
+    }
+    rot.value = withRepeat(
+      withSequence(
+        withTiming(10, { duration: 1300, easing: Easing.inOut(Easing.ease) }),
+        withTiming(-12, { duration: 1300, easing: Easing.inOut(Easing.ease) })
+      ),
+      -1,
+      true
+    );
+  }, [shouldSway, rot]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rot.value}deg` }],
+  }));
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          left: offset,
+          bottom: offset,
+          width: badgeSize,
+          height: badgeSize,
+          borderRadius: badgeSize / 2,
+          backgroundColor: bgColor,
+          borderWidth: 2,
+          borderColor: hand.accent,
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 4,
+          shadowColor: hand.accent,
+          shadowOpacity: 0.45,
+          shadowRadius: 4,
+          shadowOffset: { width: 0, height: 1 },
+          elevation: 3,
+        },
+        animStyle,
+      ]}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+          borderRadius: badgeSize / 2,
+          backgroundColor: `${hand.accent}26`,
+        }}
+      />
+      <Text allowFontScaling={false} style={{ fontSize: emojiSize, lineHeight: emojiSize + 2 }}>
+        {hand.emoji}
+      </Text>
+    </Animated.View>
+  );
+}
+
 interface AvatarProps {
   avatarKey?: string | null;
   size?: number;
@@ -324,6 +425,7 @@ interface AvatarProps {
   petCode?: string | null;
   petTint?: string | null;
   hatCode?: string | null;
+  handCode?: string | null;
   shape?: AvatarShape;
   bgOverride?: string | null;
   presence?: 'online' | 'offline' | 'in_match';
@@ -338,6 +440,7 @@ export function Avatar({
   petCode,
   petTint,
   hatCode,
+  handCode,
   shape = 'circle',
   bgOverride,
   presence,
@@ -353,6 +456,7 @@ export function Avatar({
   const avatarImage = resolvedKey ? AVATAR_IMAGES[resolvedKey] : undefined;
   const pet = petCode ? PET_MAP[petCode] : undefined;
   const hat = hatCode ? HAT_MAP[hatCode] : undefined;
+  const hand = handCode ? HAND_MAP[handCode] : undefined;
   const resolvedPetTint = petTint || pet?.defaultTint || colors.electricBlue;
 
   const dotSize = Math.max(10, Math.round(size * 0.26));
@@ -534,6 +638,13 @@ export function Avatar({
             bgColor={colors.surface}
           />
         ) : null}
+        {hand ? (
+          <HandItemBadge
+            hand={hand}
+            avatarSize={size}
+            bgColor={colors.surface}
+          />
+        ) : null}
       </View>
     );
   }
@@ -596,6 +707,13 @@ export function Avatar({
         <PetCompanionBadge
           pet={pet}
           tint={resolvedPetTint}
+          avatarSize={size}
+          bgColor={colors.surface}
+        />
+      ) : null}
+      {hand ? (
+        <HandItemBadge
+          hand={hand}
           avatarSize={size}
           bgColor={colors.surface}
         />

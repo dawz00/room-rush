@@ -12,6 +12,7 @@ import { Avatar, Button, Card, EmptyState, is3DAvatar, LoadingState, Screen, use
 import {
   buyCosmetic,
   claimDailyGift,
+  claimWelcomePack,
   equipCosmetic,
   getDailyGiftStatus,
   getFriendlyError,
@@ -23,7 +24,7 @@ import { playSound, triggerHaptic } from '@/lib/feedback';
 import type { CosmeticItem, DailyGiftStatus } from '@/lib/types';
 import { AVATAR_MAP, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
-type ShopSlot = 'avatar' | 'hat' | 'pet' | 'frame' | 'title';
+type ShopSlot = 'avatar' | 'hat' | 'hand' | 'pet' | 'frame' | 'title';
 type ShopRarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 const RARITY_ORDER: Record<ShopRarity, number> = {
@@ -46,6 +47,8 @@ const LEGENDARY_CODES = new Set([
   'pet_dragon',
   'hat_crown',
   'hat_halo',
+  'hand_lightning',
+  'hand_trophy',
   'title_legend',
   'frame_gold',
   'frame_crown',
@@ -64,6 +67,9 @@ const EPIC_CODES = new Set([
   'hat_wizard',
   'hat_tophat',
   'hat_pirate',
+  'hand_trident',
+  'hand_wand',
+  'hand_sword',
   'frame_obsidian',
   'frame_aurora',
   'frame_solar',
@@ -86,6 +92,9 @@ const RARE_CODES = new Set([
   'hat_headband',
   'hat_beanie',
   'hat_party',
+  'hand_shield',
+  'hand_magnifier',
+  'hand_pan',
   'frame_sky',
   'frame_coral',
   'frame_lavender',
@@ -130,6 +139,7 @@ export default function ShopTabScreen() {
     () => getCached<DailyGiftStatus>('shop:gift') ?? { claimed: true, reward_coins: 25 }
   );
   const [claimingGift, setClaimingGift] = useState(false);
+  const [claimingWelcome, setClaimingWelcome] = useState(false);
   const [loading, setLoading] = useState(() => getCached<CosmeticItem[]>('shop:items') === null);
   const [busyCode, setBusyCode] = useState<string | null>(null);
 
@@ -227,6 +237,27 @@ export default function ShopTabScreen() {
       showToast(getFriendlyError(err, language), 'error');
     } finally {
       setClaimingGift(false);
+    }
+  };
+
+  const handleClaimWelcome = async () => {
+    if (claimingWelcome || profile?.welcome_pack_claimed) return;
+    setClaimingWelcome(true);
+    try {
+      const res = await claimWelcomePack();
+      if (res.claimed) {
+        playSound('victory');
+        triggerHaptic('success');
+        showToast(
+          language === 'ru' ? 'Бонус новичка +500 🪙 получен!' : 'Starter Bonus +500 🪙 claimed!',
+          'success'
+        );
+      }
+      await refreshProfile();
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setClaimingWelcome(false);
     }
   };
 
@@ -431,6 +462,16 @@ export default function ShopTabScreen() {
                 <Text style={styles.emojiFallbackText}>{item.icon || '✨'}</Text>
               </View>
             )
+          ) : item.slot === 'hand' ? (
+            <Avatar
+              avatarKey={profile?.avatar}
+              size={58}
+              frameCode={profile?.equipped_frame}
+              petCode={profile?.equipped_pet}
+              petTint={profile?.equipped_pet_tint}
+              hatCode={profile?.equipped_hat}
+              handCode={item.code}
+            />
           ) : item.slot === 'hat' ? (
             <Avatar
               avatarKey={profile?.avatar}
@@ -521,6 +562,7 @@ export default function ShopTabScreen() {
             [
               { id: 'avatar' as const, label: language === 'ru' ? 'Аватарки' : 'Avatars', icon: '😎' },
               { id: 'hat' as const, label: language === 'ru' ? 'Шапки' : 'Hats', icon: '🧢' },
+              { id: 'hand' as const, label: language === 'ru' ? 'В руку' : 'Weapons', icon: '⚔️' },
               { id: 'pet' as const, label: language === 'ru' ? 'Питомцы' : 'Pets', icon: '🐕' },
               { id: 'frame' as const, label: language === 'ru' ? 'Рамки' : 'Frames', icon: '✨' },
               { id: 'title' as const, label: language === 'ru' ? 'Звания' : 'Titles', icon: '🏷️' },
@@ -607,6 +649,33 @@ export default function ShopTabScreen() {
         contentContainerStyle={styles.gridScroll}
         showsVerticalScrollIndicator={false}
       >
+        {/* One-time +500 Welcome Bonus */}
+        {supabaseReady && profile && !profile.welcome_pack_claimed ? (
+          <Card accentColor="#FFC83D" style={styles.giftCard}>
+            <View style={styles.giftLeft}>
+              <Text style={styles.giftIcon}>💰</Text>
+              <View style={styles.giftMeta}>
+                <Text allowFontScaling style={styles.giftTitle}>
+                  {language === 'ru' ? 'Стартовый бонус (+500 🪙)' : 'Starter Bonus (+500 🪙)'}
+                </Text>
+                <Text allowFontScaling style={styles.giftSub}>
+                  {language === 'ru'
+                    ? 'Разовый подарок — закупите стиль на свой вкус!'
+                    : 'One-time gift — customize your hero right away!'}
+                </Text>
+              </View>
+            </View>
+            <Button
+              title={language === 'ru' ? 'ЗАБРАТЬ' : 'CLAIM'}
+              variant="primary"
+              size="sm"
+              loading={claimingWelcome}
+              onPress={() => void handleClaimWelcome()}
+              style={styles.giftBtn}
+            />
+          </Card>
+        ) : null}
+
         {/* Free Daily Gift */}
         {supabaseReady ? (
           <Animated.View style={giftPulseStyle}>

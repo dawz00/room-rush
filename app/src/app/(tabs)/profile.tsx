@@ -30,6 +30,7 @@ import {
   getMatchHistory,
   getPlayerProfile,
   getRatingHistory,
+  getShopItems,
   setPetTint,
   updateProfile,
 } from '@/lib/api';
@@ -46,6 +47,7 @@ import {
 import type {
   Achievement,
   CategoryStat,
+  CosmeticItem,
   MatchHistoryRow,
   PlayerStats,
   RatingPoint,
@@ -85,6 +87,29 @@ export default function ProfileScreen() {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [savingAvatar, setSavingAvatar] = useState<string | null>(null);
   const [savingPetTint, setSavingPetTint] = useState(false);
+  const [shopItems, setShopItems] = useState<CosmeticItem[]>(() => getCached<CosmeticItem[]>('shop:items') ?? []);
+
+  const handleEquipSlot = async (code: string, slot: 'frame' | 'title' | 'pet' | 'hat' | 'hand') => {
+    if (savingPetTint) return;
+    setSavingPetTint(true);
+    try {
+      await equipCosmetic(code, slot);
+      playSound('success');
+      triggerHaptic('light');
+      const [, nextItems] = await Promise.all([
+        refreshProfile(),
+        getShopItems().catch(() => null),
+      ]);
+      if (nextItems) {
+        setShopItems(nextItems);
+        setCached('shop:items', nextItems);
+      }
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setSavingPetTint(false);
+    }
+  };
 
   const handleSetPetTint = async (tint: string | null) => {
     if (savingPetTint) return;
@@ -177,12 +202,17 @@ export default function ProfileScreen() {
   const loadAll = useCallback(async () => {
     if (!supabaseReady || !user) return;
     try {
-      const [pp, rh, cs, mh] = await Promise.all([
+      const [pp, rh, cs, mh, si] = await Promise.all([
         getPlayerProfile(user.id).catch(() => null),
         getRatingHistory(user.id, 30).catch(() => []),
         getCategoryStats(user.id).catch(() => []),
         getMatchHistory(user.id, 0, 15).catch(() => []),
+        getShopItems().catch(() => null),
       ]);
+      if (si) {
+        setShopItems(si);
+        setCached('shop:items', si);
+      }
       if (pp) {
         const full: ProfileFullCache = {
           stats: pp.stats,
@@ -250,6 +280,7 @@ export default function ProfileScreen() {
           petCode={profile?.equipped_pet}
           petTint={profile?.equipped_pet_tint}
           hatCode={profile?.equipped_hat}
+          handCode={profile?.equipped_hand}
           shape={avatarShape}
           bgOverride={avatarBgColor}
         />
@@ -634,6 +665,7 @@ export default function ProfileScreen() {
             petCode={profile?.equipped_pet}
             petTint={profile?.equipped_pet_tint}
             hatCode={profile?.equipped_hat}
+            handCode={profile?.equipped_hand}
             shape={avatarShape}
             bgOverride={avatarBgColor}
           />
@@ -805,6 +837,111 @@ export default function ProfileScreen() {
             </View>
           </>
         ) : null}
+
+        {(
+          [
+            {
+              slot: 'frame' as const,
+              labelRu: 'Купленные рамки',
+              labelEn: 'Owned Frames',
+              equippedCode: profile?.equipped_frame ?? '',
+            },
+            {
+              slot: 'hat' as const,
+              labelRu: 'Купленные шапки',
+              labelEn: 'Owned Hats',
+              equippedCode: profile?.equipped_hat ?? '',
+            },
+            {
+              slot: 'hand' as const,
+              labelRu: 'Оружие / В руку',
+              labelEn: 'Owned Side Items',
+              equippedCode: profile?.equipped_hand ?? '',
+            },
+            {
+              slot: 'pet' as const,
+              labelRu: 'Купленные питомцы',
+              labelEn: 'Owned Pets',
+              equippedCode: profile?.equipped_pet ?? '',
+            },
+            {
+              slot: 'title' as const,
+              labelRu: 'Купленные звания',
+              labelEn: 'Owned Titles',
+              equippedCode: profile?.equipped_title ?? '',
+            },
+          ] as const
+        ).map((group) => {
+          const owned = shopItems.filter((it) => it.slot === group.slot && it.owned);
+          if (owned.length === 0) return null;
+          return (
+            <View key={group.slot} style={{ gap: 6 }}>
+              <Text allowFontScaling style={styles.pickerLabel}>
+                {language === 'ru' ? group.labelRu : group.labelEn}
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                <Pressable
+                  disabled={savingPetTint}
+                  onPress={() => void handleEquipSlot('', group.slot)}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: radius.full,
+                    borderWidth: 1,
+                    borderColor: !group.equippedCode ? colors.neonLime : colors.surfaceBorder,
+                    backgroundColor: !group.equippedCode ? colors.primarySoft : colors.surface2,
+                  }}
+                >
+                  <Text
+                    allowFontScaling={false}
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '800',
+                      color: !group.equippedCode ? colors.neonLime : colors.textSecondary,
+                    }}
+                  >
+                    {language === 'ru' ? 'Нет' : 'None'}
+                  </Text>
+                </Pressable>
+                {owned.map((it) => {
+                  const active = group.equippedCode === it.code;
+                  const itemLabel = language === 'ru' ? it.name_ru : it.name_en;
+                  return (
+                    <Pressable
+                      key={it.code}
+                      disabled={savingPetTint}
+                      onPress={() => void handleEquipSlot(active ? '' : it.code, group.slot)}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: radius.full,
+                        borderWidth: 1,
+                        borderColor: active ? colors.neonLime : colors.surfaceBorder,
+                        backgroundColor: active ? colors.primarySoft : colors.surface2,
+                      }}
+                    >
+                      <Text style={{ fontSize: 13 }}>{it.icon || '✨'}</Text>
+                      <Text
+                        allowFontScaling={false}
+                        numberOfLines={1}
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '800',
+                          color: active ? colors.neonLime : colors.textPrimary,
+                        }}
+                      >
+                        {itemLabel}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          );
+        })}
 
         <Button
           title={language === 'ru' ? 'Больше в Магазине' : 'More in Shop'}

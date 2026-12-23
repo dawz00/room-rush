@@ -122,6 +122,7 @@ export default function PlayerProfileScreen() {
           petCode={p.equipped_pet}
           petTint={p.equipped_pet_tint}
           hatCode={p.equipped_hat}
+          handCode={p.equipped_hand}
           presence={data.presence}
         />
         <Text allowFontScaling style={styles.name}>

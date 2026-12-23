@@ -400,11 +400,16 @@ export const buyCosmetic = (code: string) =>
     p_code: code,
   });
 
-export const equipCosmetic = (code: string, slot: 'avatar' | 'frame' | 'title' | 'pet' | 'hat') =>
+export const equipCosmetic = (code: string, slot: 'avatar' | 'frame' | 'title' | 'pet' | 'hat' | 'hand') =>
   callRpc<void>('equip_cosmetic', { p_code: code, p_slot: slot });
 
 export const setPetTint = (tint: string | null) =>
   callRpc<void>('set_pet_tint', { p_tint: tint });
+
+export const claimWelcomePack = () =>
+  callRpc<{ claimed: boolean; already_claimed?: boolean; coins: number; reward_coins: number }>(
+    'claim_welcome_pack'
+  );
 
 // --- Daily Gift & Clubs (v1.6.0) ---
 export const getDailyGiftStatus = () => callRpc<DailyGiftStatus>('get_daily_gift_status');
