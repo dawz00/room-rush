@@ -1,6 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PhotoFinishCard } from '@/components/PhotoFinishCard';
 import { ReportModal } from '@/components/ReportModal';
 import {
@@ -8,6 +9,7 @@ import {
   Button,
   Card,
   LoadingState,
+  ModalSheet,
   Screen,
   useToast,
 } from '@/components/ui';
@@ -16,6 +18,7 @@ import {
   getFriendlyError,
   getHeadToHead,
   getMatchState,
+  getSignedRoundPhotoUrl,
   rematch,
   sendFriendRequest,
   sendReaction,
@@ -25,7 +28,8 @@ import { playSound } from '@/lib/feedback';
 import { formatDuration, formatElapsedMs, formatRatingDelta } from '@/lib/gameRules';
 import { markFirstGameDone } from '@/lib/progression';
 import { useMatchRealtime } from '@/lib/realtime';
-import type { HeadToHead, MatchState, ReactionCode } from '@/lib/types';
+import type { HeadToHead, MatchState, ReactionCode, Round } from '@/lib/types';
+
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 const REACTIONS: ReactionCode[] = [
@@ -50,6 +54,33 @@ export default function ResultScreen() {
   const [sentReaction, setSentReaction] = useState<ReactionCode | null>(null);
   const [reportTarget, setReportTarget] = useState<{ id: string; username: string } | null>(null);
   const [h2h, setH2h] = useState<HeadToHead | null>(null);
+  const [photoRound, setPhotoRound] = useState<Round | null>(null);
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string | null>>({});
+  const [photoLoading, setPhotoLoading] = useState(false);
+
+  const openRoundPhotos = useCallback(async (round: Round) => {
+    setPhotoRound(round);
+    const paths = round.results.filter((res) => res.photo_path);
+    if (paths.length === 0) return;
+    setPhotoLoading(true);
+    try {
+      const entries = await Promise.all(
+        paths.map(async (res) => {
+          const path = res.photo_path!;
+          const url = photoUrls[path] ?? (await getSignedRoundPhotoUrl(path));
+          return [path, url] as const;
+        })
+      );
+      setPhotoUrls((prev) => {
+        const next = { ...prev };
+        for (const [k, v] of entries) next[k] = v;
+        return next;
+      });
+    } finally {
+      setPhotoLoading(false);
+    }
+  }, [photoUrls]);
+
 
   const loadState = useCallback(async () => {
     if (!id) return;
@@ -232,8 +263,50 @@ export default function ResultScreen() {
         )}
       </Card>
 
+      {/* Compact Mini-Stats Strip */}
+      {(() => {
+        const myTimes = state.rounds
+          .map((r) =>
+            r.results.find((res) => res.user_id === user?.id && res.state === 'found')?.effective_ms
+          )
+          .filter((ms): ms is number => typeof ms === 'number' && ms > 0);
+        const avgMs =
+          myTimes.length > 0 ? Math.round(myTimes.reduce((a, b) => a + b, 0) / myTimes.length) : null;
+        const bestMs = myTimes.length > 0 ? Math.min(...myTimes) : null;
+        const totalCompleted = state.rounds.filter((r) => r.status === 'completed').length;
+        return (
+          <View style={styles.miniStatsRow}>
+            <Card style={styles.miniStatBox}>
+              <Text allowFontScaling numberOfLines={1} style={styles.miniStatValue}>
+                {avgMs !== null ? formatElapsedMs(avgMs) : '—'}
+              </Text>
+              <Text allowFontScaling numberOfLines={1} style={styles.miniStatLabel}>
+                {language === 'ru' ? 'СР. ВРЕМЯ' : 'AVG TIME'}
+              </Text>
+            </Card>
+            <Card style={styles.miniStatBox}>
+              <Text allowFontScaling numberOfLines={1} style={[styles.miniStatValue, { color: colors.neonLime }]}>
+                {bestMs !== null ? formatElapsedMs(bestMs) : '—'}
+              </Text>
+              <Text allowFontScaling numberOfLines={1} style={styles.miniStatLabel}>
+                {language === 'ru' ? 'ЛУЧШИЙ' : 'BEST'}
+              </Text>
+            </Card>
+            <Card style={styles.miniStatBox}>
+              <Text allowFontScaling numberOfLines={1} style={styles.miniStatValue}>
+                {myTimes.length}/{totalCompleted}
+              </Text>
+              <Text allowFontScaling numberOfLines={1} style={styles.miniStatLabel}>
+                {language === 'ru' ? 'НАЙДЕНО' : 'FOUND'}
+              </Text>
+            </Card>
+          </View>
+        );
+      })()}
+
       {/* Reactions */}
       <Card style={styles.sectionCard}>
+
         <Text allowFontScaling style={styles.sectionLabel}>
           {t('result.reactions')}
         </Text>
@@ -267,11 +340,16 @@ export default function ResultScreen() {
         ) : null}
       </Card>
 
-      {/* Round breakdown */}
+      {/* Round breakdown — tap a round to view submitted photos */}
       <Card style={styles.sectionCard}>
-        <Text allowFontScaling style={styles.sectionLabel}>
-          {t('result.rounds')}
-        </Text>
+        <View style={styles.roundsHeaderRow}>
+          <Text allowFontScaling style={styles.sectionLabel}>
+            {t('result.rounds')}
+          </Text>
+          <Text allowFontScaling={false} style={styles.roundsTapHint}>
+            {language === 'ru' ? 'Нажми на раунд → фото' : 'Tap round → photos'}
+          </Text>
+        </View>
         {state.rounds.map((r) => {
           const roundWon =
             r.winner_team !== null && state.my_team !== null && r.winner_team === state.my_team;
@@ -281,8 +359,13 @@ export default function ResultScreen() {
               : roundWon
                 ? colors.neonLime
                 : colors.error;
+          const hasAnyPhoto = r.results.some((res) => Boolean(res.photo_path));
           return (
-            <View key={r.id} style={styles.roundRow}>
+            <Pressable
+              key={r.id}
+              onPress={() => void openRoundPhotos(r)}
+              style={({ pressed }) => [styles.roundRow, pressed && { opacity: 0.78 }]}
+            >
               <Text allowFontScaling style={styles.roundNum}>
                 {t('result.roundNum', { num: r.round_number })}
               </Text>
@@ -309,10 +392,16 @@ export default function ResultScreen() {
                   compact
                 />
               </View>
-            </View>
+              <Ionicons
+                name={hasAnyPhoto ? 'camera-outline' : 'chevron-forward'}
+                size={18}
+                color={hasAnyPhoto ? colors.neonLime : colors.textMuted}
+              />
+            </Pressable>
           );
         })}
       </Card>
+
 
       {/* Opponents: Add Friend / Report */}
       {opponents.length > 0 ? (
@@ -424,7 +513,66 @@ export default function ResultScreen() {
         matchId={state.id}
         username={reportTarget?.username}
       />
+
+      <ModalSheet
+        visible={Boolean(photoRound)}
+        onClose={() => setPhotoRound(null)}
+        title={
+          photoRound
+            ? `${photoRound.item?.icon ?? '📷'} ${t('result.roundNum', { num: photoRound.round_number })} · ${photoRound.item ? localizeItemName(photoRound.item, language) : ''}`
+            : ''
+        }
+      >
+        {photoLoading ? (
+          <View style={styles.photoLoadingWrap}>
+            <ActivityIndicator color={colors.neonLime} />
+          </View>
+        ) : null}
+        <View style={styles.photoGrid}>
+          {(photoRound?.results ?? []).map((res) => {
+            const p = state.players.find((pl) => pl.user_id === res.user_id);
+            const url = res.photo_path ? photoUrls[res.photo_path] : null;
+            return (
+              <View key={res.user_id} style={styles.photoCard}>
+                {url ? (
+                  <Image source={{ uri: url }} style={styles.photoImg} resizeMode="cover" />
+                ) : (
+                  <View style={styles.photoPlaceholder}>
+                    <Ionicons
+                      name={res.photo_expired ? 'time-outline' : 'image-outline'}
+                      size={26}
+                      color={colors.textMuted}
+                    />
+                    <Text allowFontScaling={false} style={styles.photoPlaceholderText}>
+                      {res.photo_expired
+                        ? language === 'ru'
+                          ? 'Удалено (3 дня)'
+                          : 'Expired (3d)'
+                        : res.state === 'found'
+                          ? language === 'ru'
+                            ? 'Нет фото'
+                            : 'No photo'
+                          : language === 'ru'
+                            ? 'Не нашёл'
+                            : 'Not found'}
+                    </Text>
+                  </View>
+                )}
+                <View style={styles.photoMeta}>
+                  <Text allowFontScaling numberOfLines={1} style={styles.photoName}>
+                    {p?.is_me ? t('common.you') : p?.is_bot ? `[BOT] ${p.display_name}` : `@${p?.username ?? '?'}`}
+                  </Text>
+                  <Text allowFontScaling={false} style={styles.photoTime}>
+                    {res.state === 'found' ? formatElapsedMs(res.effective_ms) : '—'}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </ModalSheet>
     </Screen>
+
   );
 }
 
@@ -533,7 +681,92 @@ const makeStyles = (c: PaletteColors) => ({
     fontSize: 12,
     fontWeight: '700' as const,
   },
+  miniStatsRow: {
+    flexDirection: 'row' as const,
+    gap: spacing.sm,
+  },
+  miniStatBox: {
+    flex: 1,
+    alignItems: 'center' as const,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    gap: 2,
+  },
+  miniStatValue: {
+    color: c.textPrimary,
+    fontSize: 18,
+    fontWeight: '900' as const,
+  },
+  miniStatLabel: {
+    color: c.textMuted,
+    fontSize: 10,
+    fontWeight: '800' as const,
+    letterSpacing: 0.7,
+  },
+  roundsHeaderRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+  },
+  roundsTapHint: {
+    color: c.textMuted,
+    fontSize: 11,
+    fontWeight: '700' as const,
+  },
+  photoLoadingWrap: {
+    paddingVertical: spacing.sm,
+    alignItems: 'center' as const,
+  },
+  photoGrid: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: spacing.sm,
+  },
+  photoCard: {
+    flex: 1,
+    minWidth: 130,
+    borderRadius: radius.md,
+    overflow: 'hidden' as const,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+  },
+  photoImg: {
+    width: '100%' as const,
+    height: 170,
+    backgroundColor: c.bg,
+  },
+  photoPlaceholder: {
+    width: '100%' as const,
+    height: 170,
+    backgroundColor: c.bg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 6,
+    padding: spacing.sm,
+  },
+  photoPlaceholderText: {
+    color: c.textMuted,
+    fontSize: 11,
+    fontWeight: '700' as const,
+    textAlign: 'center' as const,
+  },
+  photoMeta: {
+    padding: spacing.sm,
+    gap: 2,
+  },
+  photoName: {
+    color: c.textPrimary,
+    fontSize: 12,
+    fontWeight: '800' as const,
+  },
+  photoTime: {
+    color: c.neonLime,
+    fontSize: 12,
+    fontWeight: '900' as const,
+  },
   roundRow: {
+
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: spacing.sm,

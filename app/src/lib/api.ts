@@ -176,8 +176,21 @@ export const getMatchState = (matchId: string) =>
 export const requestSkip = (matchId: string) =>
   callRpc<MatchState>('request_skip', { p_match_id: matchId });
 
+export const concedeRound = (matchId: string) =>
+  callRpc<MatchState>('concede_round', { p_match_id: matchId });
+
+export async function getSignedRoundPhotoUrl(path: string): Promise<string | null> {
+  if (!path) return null;
+  const { data, error } = await supabase.storage
+    .from('round-photos')
+    .createSignedUrl(path, 300);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
 export const tickMatch = (matchId: string) =>
   callRpc<MatchState>('tick_match', { p_match_id: matchId });
+
 
 export const forfeitMatch = (matchId: string) =>
   callRpc<void>('forfeit_match', { p_match_id: matchId });

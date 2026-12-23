@@ -36,7 +36,9 @@ import {
   adminForceNextRound,
   adminQuickPassRound,
   botClaimRound,
+  concedeRound,
   forfeitMatch,
+
   getFriendlyError,
   getMatchState,
   heartbeat,
@@ -463,6 +465,21 @@ export default function MatchScreen() {
       setSkipLoading(false);
     }
   };
+
+  const handleConcedeRound = async () => {
+    if (!state || skipLoading) return;
+    setSkipLoading(true);
+    try {
+      const updated = await concedeRound(state.id);
+      setState(updated);
+      triggerHaptic('warning');
+    } catch (err) {
+      showToast(getFriendlyError(err, language), 'error');
+    } finally {
+      setSkipLoading(false);
+    }
+  };
+
 
   const handleForfeit = () => {
     Alert.alert(t('match.forfeitConfirmTitle'), t('match.forfeitConfirmBody'), [
@@ -1001,6 +1018,54 @@ export default function MatchScreen() {
         teamLabelPrefix={t('match.teamPrefix')}
       />
 
+      {/* Round Progress Tracker Dots */}
+      <View style={styles.dotsRow}>
+        {Array.from({ length: Math.max(state.rounds.length, GAME_CONFIG.maxRegularRounds) }).map(
+          (_, idx) => {
+            const num = idx + 1;
+            const r = state.rounds.find((rd) => rd.round_number === num);
+            const isCurrent = num === currentRound.round_number;
+            const won =
+              r && r.status === 'completed' && r.winner_team !== null && r.winner_team === state.my_team;
+            const lost =
+              r &&
+              r.status === 'completed' &&
+              r.winner_team !== null &&
+              r.winner_team !== state.my_team;
+            const draw = r && r.status === 'completed' && r.is_draw;
+            const dotColor = won
+              ? colors.success
+              : lost
+                ? colors.error
+                : draw
+                  ? colors.warning
+                  : isCurrent
+                    ? colors.neonLime
+                    : colors.surfaceBorder;
+            return (
+              <View
+                key={`dot-${num}`}
+                style={[
+                  styles.roundDot,
+                  { backgroundColor: dotColor },
+                  isCurrent && styles.roundDotCurrent,
+                ]}
+              >
+                <Text
+                  allowFontScaling={false}
+                  style={[
+                    styles.roundDotText,
+                    (won || isCurrent) && { color: colors.inkOnLime },
+                  ]}
+                >
+                  {num}
+                </Text>
+              </View>
+            );
+          }
+        )}
+      </View>
+
       <ItemCard
         item={currentRound.item}
         language={language}
@@ -1013,10 +1078,20 @@ export default function MatchScreen() {
         <Timer
           remainingSeconds={huntRemaining}
           totalSeconds={totalSeconds}
-          size={118}
+          size={112}
           unitLabel={t('match.secUnit')}
         />
+        {(() => {
+          const pct = totalSeconds > 0 ? Math.max(0, Math.min(100, (huntRemaining / totalSeconds) * 100)) : 0;
+          const barColor = pct > 50 ? colors.success : pct > 25 ? colors.warning : colors.error;
+          return (
+            <View style={styles.timerBarTrack}>
+              <View style={[styles.timerBarFill, { width: `${pct}%`, backgroundColor: barColor }]} />
+            </View>
+          );
+        })()}
       </View>
+
 
       {/* Feedback Banner */}
       {myState === 'found' ? (
@@ -1117,20 +1192,50 @@ export default function MatchScreen() {
           }
         />
 
-        <Button
-          title={
-            mySkipRequested
-              ? t('match.skipRequested', { votes: skipVotes, total: state.players.length })
-              : me?.skip_used
-                ? t('match.skipUsed')
-                : t('match.notInMyHome')
+        {(() => {
+          const oppFound = state.players.some(
+            (p) =>
+              p.team !== state.my_team &&
+              currentRound.results.some((r) => r.user_id === p.user_id && r.state === 'found')
+          );
+          const concedesLeft = Math.max(0, 2 - (me?.concedes_used ?? 0));
+          const canConcede = oppFound && myState !== 'found' && concedesLeft > 0;
+          if (canConcede) {
+            return (
+              <Button
+                title={
+                  language === 'ru'
+                    ? `🏳️ Сдаться в раунде (осталось ${concedesLeft}/2)`
+                    : `🏳️ Give up round (${concedesLeft}/2 left)`
+                }
+                variant="secondary"
+                size="md"
+                disabled={skipLoading}
+                loading={skipLoading}
+                onPress={() => void handleConcedeRound()}
+              />
+            );
           }
-          variant="secondary"
-          size="md"
-          disabled={skipDisabled}
-          loading={skipLoading}
-          onPress={() => void handleSkip()}
-        />
+          return (
+            <Button
+              title={
+                mySkipRequested
+                  ? language === 'ru'
+                    ? `Запрос скипа: ${skipVotes}/${state.players.length}`
+                    : t('match.skipRequested', { votes: skipVotes, total: state.players.length })
+                  : me?.skip_used
+                    ? t('match.skipUsed')
+                    : t('match.notInMyHome')
+              }
+              variant="secondary"
+              size="md"
+              disabled={skipDisabled}
+              loading={skipLoading}
+              onPress={() => void handleSkip()}
+            />
+          );
+        })()}
+
 
         <Text allowFontScaling style={styles.privacyHint}>
           {t('match.privacyHint')}
@@ -1268,7 +1373,44 @@ const makeStyles = (c: PaletteColors) => ({
     fontSize: 12,
     fontWeight: '700' as const,
   },
+  dotsRow: {
+    flexDirection: 'row' as const,
+    justifyContent: 'center' as const,
+    alignItems: 'center' as const,
+    gap: 8,
+    marginVertical: 2,
+  },
+  roundDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  roundDotCurrent: {
+    transform: [{ scale: 1.15 }],
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  roundDotText: {
+    color: c.textPrimary,
+    fontSize: 11,
+    fontWeight: '900' as const,
+  },
+  timerBarTrack: {
+    width: '82%' as const,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: c.surfaceBorder,
+    overflow: 'hidden' as const,
+    marginTop: 8,
+  },
+  timerBarFill: {
+    height: '100%' as const,
+    borderRadius: 3,
+  },
   timerWrap: {
+
     alignItems: 'center' as const,
     marginVertical: spacing.xs,
   },

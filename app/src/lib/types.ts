@@ -79,7 +79,9 @@ export interface MatchPlayer {
   status: PlayerStatus;
   online: boolean;
   skip_used: boolean;
+  concedes_used?: number;
   start_rating: number | null;
+
   end_rating: number | null;
   rating_change: number | null;
   result: 'win' | 'loss' | 'draw' | null;
@@ -98,8 +100,12 @@ export interface RoundPlayerResult {
   attempts: number;
   /** Shown for yourself always; for others only after round completes. */
   effective_ms: number | null;
+  /** Storage path inside round-photos bucket; exposed only after round/match completes. */
+  photo_path?: string | null;
+  photo_expired?: boolean;
   skip_requested: boolean;
 }
+
 
 export interface RoundItem {
   id: string;
