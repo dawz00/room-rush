@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { InstallAppBanner } from '@/components/InstallAppBanner';
 import { ModePickerModal } from '@/components/ModePickerModal';
 import { ThemePickerModal } from '@/components/ThemePickerModal';
 import {
@@ -269,6 +270,8 @@ export default function HomeScreen() {
           </Pressable>
         </View>
       </View>
+
+      <InstallAppBanner />
 
       {!supabaseReady ? (
         <Card accentColor={colors.warning} style={styles.noticeCard}>
