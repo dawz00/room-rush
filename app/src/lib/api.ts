@@ -324,6 +324,18 @@ export const adminVerificationFailures = (limit = 50) =>
   callRpc<AdminVerificationFailure[]>('admin_verification_failures', { p_limit: limit });
 export const adminMetrics = () => callRpc<AdminMetrics>('admin_metrics');
 
+export const startBotMatch = (mode: Mode, categories?: Category[]) =>
+  callRpc<{ match_id: string }>('start_bot_match', {
+    p_mode: mode,
+    p_categories: categories && categories.length > 0 ? categories : null,
+  });
+
+export const botClaimRound = (roundId: string, botTeam: number) =>
+  callRpc<MatchState>('bot_claim_round', {
+    p_round_id: roundId,
+    p_bot_team: botTeam,
+  });
+
 export const adminCreateSandboxMatch = (mode: Mode, categories?: Category[]) =>
   callRpc<{ match_id: string }>('admin_create_sandbox_match', {
     p_mode: mode,

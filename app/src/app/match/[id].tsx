@@ -35,6 +35,7 @@ import { trackEvent } from '@/lib/analytics';
 import {
   adminForceNextRound,
   adminQuickPassRound,
+  botClaimRound,
   forfeitMatch,
   getFriendlyError,
   getMatchState,
@@ -58,6 +59,32 @@ interface CapturedPhoto {
   base64: string;
   capturedElapsedMs: number;
   roundId: string;
+}
+
+interface BotRoundPlan {
+  willFind: boolean;
+  targetMs: number;
+  verifyStartMs: number;
+}
+
+function hashSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function getBotRoundPlan(roundId: string, botKey: string): BotRoundPlan {
+  const h = hashSeed(`${roundId}:${botKey}`);
+  const roll = (h % 100) / 100;
+  // ~65% chance the bot actually finds the item within the round
+  const willFind = roll < 0.65;
+  // Natural realistic find time: 11s to 31s
+  const targetMs = 11000 + ((h >>> 8) % 20000);
+  const verifyStartMs = Math.max(4000, targetMs - 1400);
+  return { willFind, targetMs, verifyStartMs };
 }
 
 export default function MatchScreen() {
@@ -84,14 +111,23 @@ export default function MatchScreen() {
   const cameraRef = useRef<CameraView | null>(null);
   const itemShownRef = useRef<{ roundId: string; monoMs: number } | null>(null);
   const tickedRoundRef = useRef<string | null>(null);
+  const botClaimedRef = useRef<string | null>(null);
   const navigatedResultRef = useRef(false);
   const lastCountdownSecRef = useRef<string | null>(null);
   const lastUrgentSecRef = useRef<string | null>(null);
   const lastRoundWinSoundRef = useRef<string | null>(null);
   const stateRef = useRef<MatchState | null>(null);
+  const capturePhaseRef = useRef<CapturePhase>('idle');
+  const userIdRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+  useEffect(() => {
+    capturePhaseRef.current = capturePhase;
+  }, [capturePhase]);
+  useEffect(() => {
+    userIdRef.current = user?.id;
+  }, [user?.id]);
 
   const fetchState = useCallback(async () => {
     if (!id) return;
@@ -183,6 +219,31 @@ export default function MatchScreen() {
           if (lastUrgentSecRef.current !== key) {
             lastUrgentSecRef.current = key;
             playSound('tick');
+          }
+        }
+      }
+
+      // In unranked [BOT] matches (test_mode), let a bot claim the round if it reaches its target time first
+      if (
+        cur.test_mode &&
+        r.status === 'active' &&
+        botClaimedRef.current !== r.id &&
+        capturePhaseRef.current !== 'verifying'
+      ) {
+        const myRes = r.results.find((res) => res.user_id === userIdRef.current);
+        const humanDone = myRes?.state === 'found' || myRes?.state === 'verifying';
+        if (!humanDone) {
+          const roundElapsed = serverNow - Date.parse(r.started_at);
+          for (const bp of cur.players) {
+            if (!bp.is_bot) continue;
+            const plan = getBotRoundPlan(r.id, bp.username);
+            if (plan.willFind && roundElapsed >= plan.targetMs) {
+              botClaimedRef.current = r.id;
+              void botClaimRound(r.id, bp.team)
+                .then((updated) => setState(updated))
+                .catch(() => {});
+              break;
+            }
           }
         }
       }
@@ -843,20 +904,46 @@ export default function MatchScreen() {
             {localizeItemName(currentRound.item, language).toUpperCase()}
           </Text>
           <View style={styles.resultsList}>
-            {currentRound.results.map((r) => {
-              const p = state.players.find((pl) => pl.user_id === r.user_id);
-              return (
-                <View key={r.user_id} style={styles.resultLine}>
-                  <Avatar avatarKey={p?.avatar} size={30} />
-                  <Text allowFontScaling style={styles.resultPlayer}>
-                    {p?.is_me ? t('common.you') : `@${p?.username ?? '?'}`}
-                  </Text>
-                  <Text allowFontScaling style={styles.resultTime}>
-                    {r.state === 'found' ? formatElapsedMs(r.effective_ms) : statusLabel(r.state)}
-                  </Text>
-                </View>
-              );
-            })}
+            {(() => {
+              const botPlayers = state.players.filter((pl) => pl.is_bot || pl.user_id === null);
+              let nullBotCursor = 0;
+              return currentRound.results.map((r, idx) => {
+                const p =
+                  r.user_id !== null
+                    ? state.players.find((pl) => pl.user_id === r.user_id)
+                    : botPlayers[nullBotCursor++] ?? botPlayers[0];
+                const isBotRow = Boolean(p?.is_bot || r.user_id === null);
+                const botPlan = isBotRow && p ? getBotRoundPlan(currentRound.id, p.username) : null;
+                const botWon = isBotRow && p && currentRound.winner_team === p.team;
+                const timeText =
+                  r.state === 'found'
+                    ? formatElapsedMs(r.effective_ms)
+                    : isBotRow && botWon && botPlan
+                      ? formatElapsedMs(botPlan.targetMs)
+                      : isBotRow && state.test_mode
+                        ? botPlan?.willFind
+                          ? language === 'ru'
+                            ? 'Не успел'
+                            : 'Too slow'
+                          : statusLabel('missed')
+                        : statusLabel(r.state);
+                return (
+                  <View key={`${r.user_id ?? 'bot'}-${idx}`} style={styles.resultLine}>
+                    <Avatar avatarKey={p?.avatar} size={30} />
+                    <Text allowFontScaling style={styles.resultPlayer}>
+                      {p?.is_me
+                        ? t('common.you')
+                        : isBotRow
+                          ? `[BOT] @${p?.username ?? 'bot'}`
+                          : `@${p?.username ?? '?'}`}
+                    </Text>
+                    <Text allowFontScaling style={styles.resultTime}>
+                      {timeText}
+                    </Text>
+                  </View>
+                );
+              });
+            })()}
           </View>
           <PhotoFinishCard
             round={currentRound}
@@ -968,14 +1055,25 @@ export default function MatchScreen() {
       <View style={styles.oppStrip}>
         {state.players
           .filter((p) => !p.is_me)
-          .map((p) => {
+          .map((p, idx) => {
             const r = currentRound.results.find((res) => res.user_id === p.user_id);
-            const st = r?.state ?? 'searching';
+            let st: Round['results'][number]['state'] = r?.state ?? 'searching';
+            if (p.is_bot && state.test_mode && currentRound.status === 'active') {
+              const plan = getBotRoundPlan(currentRound.id, p.username);
+              const elapsed = Math.max(0, nowMs - Date.parse(currentRound.started_at));
+              if (plan.willFind) {
+                if (elapsed >= plan.targetMs) st = 'found';
+                else if (elapsed >= plan.verifyStartMs) st = 'verifying';
+                else st = 'searching';
+              } else {
+                st = 'searching';
+              }
+            }
             return (
-              <View key={p.user_id ?? p.username} style={styles.oppChip}>
+              <View key={p.user_id ?? `bot-${p.username}-${idx}`} style={styles.oppChip}>
                 <Avatar avatarKey={p.avatar} size={26} />
                 <Text allowFontScaling numberOfLines={1} style={styles.oppChipName}>
-                  @{p.username}
+                  {p.is_bot ? `[BOT] ${p.display_name}` : `@${p.username}`}
                 </Text>
                 <Text
                   allowFontScaling

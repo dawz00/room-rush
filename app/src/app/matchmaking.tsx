@@ -18,6 +18,7 @@ import {
   getMatchState,
   joinQueue,
   queueStatus,
+  startBotMatch,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import { useUserRealtime } from '@/lib/realtime';
@@ -40,6 +41,8 @@ export default function MatchmakingScreen() {
   const [matchedState, setMatchedState] = useState<MatchState | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [cancelling, setCancelling] = useState(false);
+  const [startingBot, setStartingBot] = useState(false);
+  const [botOfferDismissedAt, setBotOfferDismissedAt] = useState<number | null>(null);
   const matchedRef = useRef(false);
 
   const pulse = useSharedValue(0.65);
@@ -141,6 +144,25 @@ export default function MatchmakingScreen() {
     }
   };
 
+  const handlePlayBot = async () => {
+    if (startingBot || matchedRef.current) return;
+    setStartingBot(true);
+    matchedRef.current = true;
+    try {
+      const res = await startBotMatch(mode);
+      trackEvent('match_found', { mode, source: 'bot_offer' });
+      router.replace({ pathname: '/match/[id]', params: { id: res.match_id } });
+    } catch (err) {
+      matchedRef.current = false;
+      setStartingBot(false);
+      showToast(getFriendlyError(err, language), 'error');
+    }
+  };
+
+  const showBotOffer =
+    elapsedSec >= GAME_CONFIG.longQueueHintSec &&
+    (botOfferDismissedAt === null || elapsedSec - botOfferDismissedAt >= 20);
+
   if (matchedState) {
     return (
       <Screen edges={['top', 'bottom', 'left', 'right']} contentStyle={styles.vsContent}>
@@ -152,7 +174,7 @@ export default function MatchmakingScreen() {
         </Text>
         <View style={styles.vsList}>
           {matchedState.players.map((p, idx) => (
-            <React.Fragment key={p.user_id ?? idx}>
+            <React.Fragment key={p.user_id ?? `bot-${idx}`}>
               {idx > 0 && matchedState.mode === '1v1' ? (
                 <Text allowFontScaling style={styles.vsText}>
                   {t('common.vs')}
@@ -160,12 +182,20 @@ export default function MatchmakingScreen() {
               ) : null}
               <PlayerCard
                 username={p.username}
-                displayName={p.display_name}
+                displayName={p.is_bot ? `[BOT] ${p.display_name}` : p.display_name}
                 avatar={p.avatar}
                 rating={p.rating}
                 rankTier={p.rank_tier}
                 accentColor={teamColors[p.team] ?? colors.electricBlue}
-                badgeText={matchedState.mode === '2v2' ? `T${p.team}` : p.is_me ? t('common.you') : undefined}
+                badgeText={
+                  p.is_bot
+                    ? 'BOT'
+                    : matchedState.mode === '2v2'
+                      ? `T${p.team}`
+                      : p.is_me
+                        ? t('common.you')
+                        : undefined
+                }
               />
             </React.Fragment>
           ))}
@@ -209,18 +239,37 @@ export default function MatchmakingScreen() {
           {t('matchmaking.waitingCount', { count: status?.waiting_count ?? 1 })}
         </Text>
 
-        {elapsedSec >= GAME_CONFIG.longQueueHintSec ? (
-          <Card accentColor={colors.warning} style={styles.hintCard}>
+        {showBotOffer ? (
+          <Card accentColor={colors.electricBlue} style={styles.hintCard}>
             <Text allowFontScaling style={styles.hintTitle}>
-              {t('matchmaking.longWaitTitle')}
+              {language === 'ru' ? '🤖 Сыграть с [BOT]?' : '🤖 Play vs [BOT]?'}
             </Text>
             <Text allowFontScaling style={styles.hintBody}>
-              {t('matchmaking.longWaitBody')}
+              {language === 'ru'
+                ? 'Живого соперника пока нет — можно сразу размяться с ботом без влияния на рейтинг или подождать ещё.'
+                : 'No live opponent yet — jump into an unranked practice match vs [BOT] right away, or keep waiting.'}
             </Text>
+            <View style={styles.offerButtons}>
+              <Button
+                title={language === 'ru' ? '🤖 СЫГРАТЬ С БОТОМ' : '🤖 PLAY VS [BOT]'}
+                variant="primary"
+                size="sm"
+                loading={startingBot}
+                onPress={() => void handlePlayBot()}
+              />
+              <Button
+                title={language === 'ru' ? 'ЖДАТЬ ДАЛЬШЕ' : 'KEEP WAITING'}
+                variant="secondary"
+                size="sm"
+                disabled={startingBot}
+                onPress={() => setBotOfferDismissedAt(elapsedSec)}
+              />
+            </View>
             <Button
               title={t('matchmaking.inviteFriend')}
-              variant="blue"
+              variant="ghost"
               size="sm"
+              disabled={startingBot}
               onPress={() => void handleCreateFriendLobby()}
             />
           </Card>
@@ -317,14 +366,22 @@ const makeStyles = (c: PaletteColors) => ({
     alignItems: 'center' as const,
   },
   hintTitle: {
-    color: c.warning,
-    fontSize: 14,
+    color: c.electricBlue,
+    fontSize: 15,
     fontWeight: '900' as const,
   },
   hintBody: {
     color: c.textSecondary,
     fontSize: 13,
     textAlign: 'center' as const,
+    lineHeight: 18,
+  },
+  offerButtons: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    justifyContent: 'center' as const,
+    gap: spacing.sm,
+    width: '100%' as const,
   },
   vsContent: {
     justifyContent: 'center' as const,

@@ -1,7 +1,7 @@
 import type { Mode } from '@/lib/types';
 
 export const APP_NAME = 'ROOM RUSH';
-export const APP_VERSION = '2.3.0';
+export const APP_VERSION = '2.4.0';
 export const APP_SCHEME = 'roomrush';
 export const SUPPORT_EMAIL = 'support@roomrush.app';
 
@@ -19,7 +19,7 @@ export const GAME_CONFIG = {
   imageMaxWidth: 768,
   imageQuality: 0.55,
   verifyingSlowMs: 8000,
-  longQueueHintSec: 45,
+  longQueueHintSec: 10,
 } as const;
 
 export interface ModeMeta {
