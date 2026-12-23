@@ -552,50 +552,59 @@ export default function ShopTabScreen() {
           </View>
         </View>
 
-        {/* 6 Category Tabs — crisp 3×2 grid (NO horizontal scrolling!) */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {/* 6 Category Tabs — exact 2×3 flex grid (zero horizontal overflow on any phone!) */}
+        <View style={{ gap: 6 }}>
           {(
             [
-              { id: 'avatar' as const, label: language === 'ru' ? 'Аватарки' : 'Avatars', icon: '😎' },
-              { id: 'hat' as const, label: language === 'ru' ? 'Шапки' : 'Hats', icon: '🧢' },
-              { id: 'hand' as const, label: language === 'ru' ? 'В руку' : 'Weapons', icon: '⚔️' },
-              { id: 'pet' as const, label: language === 'ru' ? 'Питомцы' : 'Pets', icon: '🐕' },
-              { id: 'frame' as const, label: language === 'ru' ? 'Рамки' : 'Frames', icon: '✨' },
-              { id: 'title' as const, label: language === 'ru' ? 'Звания' : 'Titles', icon: '🏷️' },
-            ]
-          ).map((tab) => {
-            const active = slot === tab.id;
-            return (
-              <Pressable
-                key={tab.id}
-                onPress={() => setSlot(tab.id)}
-                style={{
-                  width: '31.8%',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                  paddingHorizontal: 6,
-                  paddingVertical: 8,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderBottomWidth: 3,
-                  borderColor: active ? colors.neonLime : colors.surfaceBorder,
-                  backgroundColor: active ? colors.neonLime : colors.surface,
-                }}
-              >
-                <Text style={{ fontSize: 13 }}>{tab.icon}</Text>
-                <Text
-                  allowFontScaling={false}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={[styles.segText, active && styles.segTextActive, { flexShrink: 1 }]}
-                >
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+              [
+                { id: 'avatar' as const, label: language === 'ru' ? 'Аватарки' : 'Avatars', icon: '😎' },
+                { id: 'hat' as const, label: language === 'ru' ? 'Шапки' : 'Hats', icon: '🧢' },
+                { id: 'hand' as const, label: language === 'ru' ? 'В руку' : 'Weapons', icon: '⚔️' },
+              ],
+              [
+                { id: 'pet' as const, label: language === 'ru' ? 'Питомцы' : 'Pets', icon: '🐕' },
+                { id: 'frame' as const, label: language === 'ru' ? 'Рамки' : 'Frames', icon: '✨' },
+                { id: 'title' as const, label: language === 'ru' ? 'Звания' : 'Titles', icon: '🏷️' },
+              ],
+            ] as const
+          ).map((row, rowIdx) => (
+            <View key={rowIdx} style={{ flexDirection: 'row', gap: 6 }}>
+              {row.map((tab) => {
+                const active = slot === tab.id;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => setSlot(tab.id)}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 4,
+                      paddingHorizontal: 4,
+                      paddingVertical: 8,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderBottomWidth: 3,
+                      borderColor: active ? colors.neonLime : colors.surfaceBorder,
+                      backgroundColor: active ? colors.neonLime : colors.surface,
+                    }}
+                  >
+                    <Text style={{ fontSize: 13 }}>{tab.icon}</Text>
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={[styles.segText, active && styles.segTextActive, { flexShrink: 1 }]}
+                    >
+                      {tab.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
         </View>
 
         {/* Rarity Filter Chips — single clean full-width row (NO horizontal scrolling!) */}

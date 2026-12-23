@@ -658,6 +658,7 @@ export default function ProfileScreen() {
         visible={customizeOpen}
         onClose={() => setCustomizeOpen(false)}
         title={language === 'ru' ? 'Гардероб' : 'Wardrobe'}
+        contentStyle={{ height: '82%' }}
       >
         <View style={styles.customizePreview}>
           <Avatar
@@ -674,60 +675,69 @@ export default function ProfileScreen() {
           />
         </View>
 
-        {/* Wardrobe Category Tabs — crisp 3×2 grid (NO horizontal scrolling!) */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {/* Wardrobe Category Tabs — exact 2×3 flex grid (never wraps, never jumps!) */}
+        <View style={{ gap: 6 }}>
           {(
             [
-              { id: 'avatar' as const, label: language === 'ru' ? 'Аватар' : 'Avatar', icon: '😎', count: ownedAvatarDefs.length },
-              { id: 'hand' as const, label: language === 'ru' ? 'В руку' : 'Weapon', icon: '⚔️', count: shopItems.filter((it) => it.slot === 'hand' && it.owned).length },
-              { id: 'pet' as const, label: language === 'ru' ? 'Питомец' : 'Pet', icon: '🐕', count: shopItems.filter((it) => it.slot === 'pet' && it.owned).length },
-              { id: 'hat' as const, label: language === 'ru' ? 'Шапка' : 'Hat', icon: '🧢', count: shopItems.filter((it) => it.slot === 'hat' && it.owned).length },
-              { id: 'frame' as const, label: language === 'ru' ? 'Рамка' : 'Frame', icon: '✨', count: shopItems.filter((it) => it.slot === 'frame' && it.owned).length },
-              { id: 'title' as const, label: language === 'ru' ? 'Звание' : 'Title', icon: '🏷️', count: shopItems.filter((it) => it.slot === 'title' && it.owned).length },
-            ]
-          ).map((wt) => {
-            const active = wardrobeTab === wt.id;
-            return (
-              <Pressable
-                key={wt.id}
-                onPress={() => setWardrobeTab(wt.id)}
-                style={{
-                  width: '31.8%',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                  paddingHorizontal: 6,
-                  paddingVertical: 8,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderBottomWidth: 3,
-                  borderColor: active ? colors.neonLime : colors.surfaceBorder,
-                  backgroundColor: active ? colors.neonLime : colors.surface2,
-                }}
-              >
-                <Text style={{ fontSize: 12 }}>{wt.icon}</Text>
-                <Text
-                  allowFontScaling={false}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={{
-                    fontSize: 11,
-                    fontWeight: '900',
-                    color: active ? colors.inkOnLime : colors.textPrimary,
-                    flexShrink: 1,
-                  }}
-                >
-                  {wt.label} ({wt.count})
-                </Text>
-              </Pressable>
-            );
-          })}
+              [
+                { id: 'avatar' as const, label: language === 'ru' ? 'Аватар' : 'Avatar', icon: '😎', count: ownedAvatarDefs.length },
+                { id: 'hand' as const, label: language === 'ru' ? 'В руку' : 'Weapon', icon: '⚔️', count: shopItems.filter((it) => it.slot === 'hand' && it.owned).length },
+                { id: 'pet' as const, label: language === 'ru' ? 'Питомец' : 'Pet', icon: '🐕', count: shopItems.filter((it) => it.slot === 'pet' && it.owned).length },
+              ],
+              [
+                { id: 'hat' as const, label: language === 'ru' ? 'Шапка' : 'Hat', icon: '🧢', count: shopItems.filter((it) => it.slot === 'hat' && it.owned).length },
+                { id: 'frame' as const, label: language === 'ru' ? 'Рамка' : 'Frame', icon: '✨', count: shopItems.filter((it) => it.slot === 'frame' && it.owned).length },
+                { id: 'title' as const, label: language === 'ru' ? 'Звание' : 'Title', icon: '🏷️', count: shopItems.filter((it) => it.slot === 'title' && it.owned).length },
+              ],
+            ] as const
+          ).map((row, rowIdx) => (
+            <View key={rowIdx} style={{ flexDirection: 'row', gap: 6 }}>
+              {row.map((wt) => {
+                const active = wardrobeTab === wt.id;
+                return (
+                  <Pressable
+                    key={wt.id}
+                    onPress={() => setWardrobeTab(wt.id)}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 4,
+                      paddingHorizontal: 4,
+                      paddingVertical: 8,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderBottomWidth: 3,
+                      borderColor: active ? colors.neonLime : colors.surfaceBorder,
+                      backgroundColor: active ? colors.neonLime : colors.surface2,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12 }}>{wt.icon}</Text>
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '900',
+                        color: active ? colors.inkOnLime : colors.textPrimary,
+                        flexShrink: 1,
+                      }}
+                    >
+                      {wt.label} ({wt.count})
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
         </View>
 
         <ScrollView
-          style={{ maxHeight: 330 }}
-          contentContainerStyle={{ gap: spacing.sm, paddingBottom: 8 }}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ gap: spacing.sm, paddingBottom: 10 }}
           showsVerticalScrollIndicator={false}
         >
 
