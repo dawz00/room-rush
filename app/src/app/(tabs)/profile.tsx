@@ -55,11 +55,14 @@ import {
   type PaletteColors,
 } from '@/theme';
 
+type ProfileTab = 'stats' | 'badges' | 'history';
+
 export default function ProfileScreen() {
   const { profile, user, language, showAdminUI, supabaseReady, refreshProfile, t } = useAuth();
   const { showToast } = useToast();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
+  const [activeTab, setActiveTab] = useState<ProfileTab>('stats');
   const [stats, setStats] = useState<PlayerStats | null>(null);
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [history, setHistory] = useState<RatingPoint[]>([]);
@@ -134,6 +137,8 @@ export default function ProfileScreen() {
   const divProg = getDivisionProgress(rating);
   const winRate = computeWinRate(wins, losses, draws);
   const showAdmin = showAdminUI;
+  const unlockedBadgesCount = achievements.filter((a) => Boolean(a.unlocked_at)).length;
+  const totalBadgesCount = achievements.length > 0 ? achievements.length : 20;
 
   return (
     <Screen scroll contentStyle={styles.content}>
@@ -215,208 +220,275 @@ export default function ProfileScreen() {
         ) : null}
       </Card>
 
-      {/* W / L / D / Win % */}
-      <View style={styles.wldRow}>
-        {[
-          { label: t('profile.wins'), val: wins, color: colors.success },
-          { label: t('profile.losses'), val: losses, color: colors.error },
-          { label: t('profile.draws'), val: draws, color: colors.warning },
-          { label: t('profile.winRate'), val: formatPercent(winRate), color: colors.neonLime },
-        ].map((box) => (
-          <Card key={box.label} style={styles.wldBox}>
-            <Text allowFontScaling style={[styles.wldVal, { color: box.color }]}>
-              {box.val}
-            </Text>
-            <Text allowFontScaling style={styles.wldLabel}>
-              {box.label}
-            </Text>
-          </Card>
-        ))}
-      </View>
-
-      {/* Rating History Chart */}
-      <Card style={styles.sectionCard}>
-        <Text allowFontScaling style={styles.sectionLabel}>
-          {t('profile.ratingHistory')}
-        </Text>
-        <RatingChart points={history} emptyLabel={t('profile.noHistory')} />
-        <View style={styles.ratingMetaRow}>
-          <View style={styles.ratingMetaItem}>
-            <Text allowFontScaling style={styles.metaNum}>
-              {formatRatingDelta(stats?.rating_change_last)}
-            </Text>
-            <Text allowFontScaling style={styles.metaCap}>
-              {t('profile.lastChange')}
-            </Text>
-          </View>
-          <View style={styles.ratingMetaItem}>
-            <Text allowFontScaling style={styles.metaNum}>
-              {formatRatingDelta(stats?.rating_change_week)}
-            </Text>
-            <Text allowFontScaling style={styles.metaCap}>
-              {t('profile.weekChange')}
-            </Text>
-          </View>
-          <View style={styles.ratingMetaItem}>
-            <Text allowFontScaling style={[styles.metaNum, { color: colors.neonLime }]}>
-              {profile?.best_rating ?? rating}
-            </Text>
-            <Text allowFontScaling style={styles.metaCap}>
-              {t('profile.bestRating')}
-            </Text>
-          </View>
-        </View>
-      </Card>
-
-      {/* Career Stats */}
-      <Card style={styles.sectionCard}>
-        <Text allowFontScaling style={styles.sectionLabel}>
-          {t('profile.stats')}
-        </Text>
-        {[
-          { k: t('profile.totalFound'), v: String(stats?.total_items_found ?? profile?.items_found ?? 0) },
-          { k: t('profile.totalAttempts'), v: String(stats?.total_attempts ?? 0) },
-          { k: t('profile.avgFindTime'), v: formatElapsedMs(stats?.avg_find_ms) },
-          { k: t('profile.fastestFind'), v: formatElapsedMs(stats?.fastest_find_ms) },
-          { k: t('profile.accuracy'), v: formatPercent(stats?.accuracy) },
-          { k: t('profile.categoriesPlayed'), v: String(stats?.categories_played ?? 0) },
-          {
-            k: t('profile.bestCategory'),
-            v: stats?.best_category ? t(`categories.${stats.best_category}`) : '—',
-          },
-          { k: t('profile.winStreak'), v: `${stats?.current_streak ?? profile?.current_streak ?? 0}` },
-        ].map((row) => (
-          <View key={row.k} style={styles.statLine}>
-            <Text allowFontScaling style={styles.statLineKey}>
-              {row.k}
-            </Text>
-            <Text allowFontScaling style={styles.statLineVal}>
-              {row.v}
-            </Text>
-          </View>
-        ))}
-      </Card>
-
-      {/* Achievements */}
-      {achievements.length > 0 ? (
-        <Card style={styles.sectionCard}>
-          <Text allowFontScaling style={styles.sectionLabel}>
-            {t('profile.achievements')}
-          </Text>
-          <View style={styles.achGrid}>
-            {achievements.map((a) => {
-              const unlocked = Boolean(a.unlocked_at);
-              return (
-                <View key={a.code} style={[styles.achTile, !unlocked && styles.achLocked]}>
-                  <Text style={styles.achIcon}>{a.icon || '🏅'}</Text>
-                  <Text allowFontScaling numberOfLines={2} style={styles.achTitle}>
-                    {a.title}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-        </Card>
-      ) : null}
-
-      {/* Category Mastery */}
-      {categories.length > 0 ? (
-        <Card style={styles.sectionCard}>
-          <Text allowFontScaling style={styles.sectionLabel}>
-            {t('profile.categoryMastery')}
-          </Text>
-          {categories.map((c) => (
-            <View key={c.category} style={styles.catRow}>
-              <View style={styles.catTop}>
-                <View style={styles.catNameWrap}>
-                  <CategoryArtwork category={c.category} size={26} />
-                  <Text allowFontScaling style={styles.catName}>
-                    {t(`categories.${c.category}`)}
-                  </Text>
-                </View>
-                <Text allowFontScaling style={styles.catPct}>
-                  {formatPercent(c.mastery)}
-                </Text>
-              </View>
-              <ProgressBar value={c.mastery} color={colors.electricBlue} height={7} />
-            </View>
-          ))}
-        </Card>
-      ) : null}
-
-      {/* Item Stats */}
-      <Card style={styles.sectionCard}>
-        <Text allowFontScaling style={styles.sectionLabel}>
-          {t('profile.items')}
-        </Text>
-        {items.length === 0 ? (
-          <Text allowFontScaling style={styles.emptySmall}>
-            {t('profile.noItems')}
-          </Text>
-        ) : (
-          items.map((it) => (
+      {/* 3-Tab Segmented Switcher */}
+      <View style={styles.segment}>
+        {(
+          [
+            { id: 'stats' as const, label: language === 'ru' ? 'Стата' : 'Stats' },
+            { id: 'badges' as const, label: language === 'ru' ? 'Ачивки' : 'Badges' },
+            { id: 'history' as const, label: language === 'ru' ? 'История' : 'History' },
+          ]
+        ).map((tab) => {
+          const active = activeTab === tab.id;
+          return (
             <Pressable
-              key={it.item_id}
-              onPress={() => router.push({ pathname: '/item/[id]', params: { id: it.item_id } })}
-              style={styles.listRow}
+              key={tab.id}
+              onPress={() => setActiveTab(tab.id)}
+              style={[styles.segBtn, active && styles.segActive]}
             >
-              <Text style={styles.rowEmoji}>{it.icon}</Text>
-              <View style={styles.flex}>
-                <Text allowFontScaling style={styles.rowTitle}>
-                  {localizeItemName(it, language)}
-                </Text>
-                <Text allowFontScaling style={styles.rowSub}>
-                  {t('itemStat.foundTimes', { count: it.found_count })}
-                </Text>
-              </View>
-              <Text allowFontScaling style={styles.rowVal}>
-                {formatElapsedMs(it.best_find_ms)}
+              <Text allowFontScaling style={[styles.segText, active && styles.segTextActive]}>
+                {tab.label}
               </Text>
             </Pressable>
-          ))
-        )}
-      </Card>
+          );
+        })}
+      </View>
 
-      {/* Match History */}
-      <Card style={styles.sectionCard}>
-        <Text allowFontScaling style={styles.sectionLabel}>
-          {t('profile.matchHistory')}
-        </Text>
-        {matches.length === 0 ? (
-          <Text allowFontScaling style={styles.emptySmall}>
-            {t('profile.noMatches')}
-          </Text>
-        ) : (
-          matches.map((m) => {
-            const resColor =
-              m.result === 'win' ? colors.success : m.result === 'loss' ? colors.error : colors.warning;
-            return (
-              <Pressable
-                key={m.match_id}
-                onPress={() => router.push({ pathname: '/result/[id]', params: { id: m.match_id } })}
-                style={styles.listRow}
-              >
-                <View style={[styles.resBadge, { backgroundColor: `${resColor}22`, borderColor: resColor }]}>
-                  <Text allowFontScaling style={[styles.resText, { color: resColor }]}>
-                    {m.result.toUpperCase()}
-                  </Text>
-                </View>
-                <View style={styles.flex}>
-                  <Text allowFontScaling style={styles.rowTitle}>
-                    {m.my_score} – {m.best_opponent_score} · {t(`modes.${m.mode}Short`)}
-                  </Text>
-                  <Text allowFontScaling numberOfLines={1} style={styles.rowSub}>
-                    {m.opponents.map((o) => `@${o.username}`).join(', ')}
-                  </Text>
-                </View>
-                <Text allowFontScaling style={[styles.rowVal, { color: resColor }]}>
-                  {m.rating_change !== null ? formatRatingDelta(m.rating_change) : '—'}
+      {activeTab === 'stats' ? (
+        <View style={styles.tabBody}>
+          {/* W / L / D / Win % */}
+          <View style={styles.wldRow}>
+            {[
+              { label: t('profile.wins'), val: wins, color: colors.success },
+              { label: t('profile.losses'), val: losses, color: colors.error },
+              { label: t('profile.draws'), val: draws, color: colors.warning },
+              { label: t('profile.winRate'), val: formatPercent(winRate), color: colors.neonLime },
+            ].map((box) => (
+              <Card key={box.label} style={styles.wldBox}>
+                <Text allowFontScaling style={[styles.wldVal, { color: box.color }]}>
+                  {box.val}
                 </Text>
-              </Pressable>
-            );
-          })
-        )}
-      </Card>
+                <Text allowFontScaling style={styles.wldLabel}>
+                  {box.label}
+                </Text>
+              </Card>
+            ))}
+          </View>
+
+          {/* Rating History Chart */}
+          <Card style={styles.sectionCard}>
+            <Text allowFontScaling style={styles.sectionLabel}>
+              {t('profile.ratingHistory')}
+            </Text>
+            <RatingChart points={history} emptyLabel={t('profile.noHistory')} />
+            <View style={styles.ratingMetaRow}>
+              <View style={styles.ratingMetaItem}>
+                <Text allowFontScaling style={styles.metaNum}>
+                  {formatRatingDelta(stats?.rating_change_last)}
+                </Text>
+                <Text allowFontScaling style={styles.metaCap}>
+                  {t('profile.lastChange')}
+                </Text>
+              </View>
+              <View style={styles.ratingMetaItem}>
+                <Text allowFontScaling style={styles.metaNum}>
+                  {formatRatingDelta(stats?.rating_change_week)}
+                </Text>
+                <Text allowFontScaling style={styles.metaCap}>
+                  {t('profile.weekChange')}
+                </Text>
+              </View>
+              <View style={styles.ratingMetaItem}>
+                <Text allowFontScaling style={[styles.metaNum, { color: colors.neonLime }]}>
+                  {profile?.best_rating ?? rating}
+                </Text>
+                <Text allowFontScaling style={styles.metaCap}>
+                  {t('profile.bestRating')}
+                </Text>
+              </View>
+            </View>
+          </Card>
+
+          {/* 4 Key Stat Tiles */}
+          <View style={styles.tilesGrid}>
+            {[
+              {
+                label: t('profile.totalFound'),
+                val: String(stats?.total_items_found ?? profile?.items_found ?? 0),
+                icon: 'cube-outline' as const,
+                color: colors.neonLime,
+              },
+              {
+                label: t('profile.avgFindTime'),
+                val: formatElapsedMs(stats?.avg_find_ms),
+                icon: 'timer-outline' as const,
+                color: colors.electricBlue,
+              },
+              {
+                label: t('profile.fastestFind'),
+                val: formatElapsedMs(stats?.fastest_find_ms),
+                icon: 'flash-outline' as const,
+                color: colors.warning,
+              },
+              {
+                label: t('profile.accuracy'),
+                val: formatPercent(stats?.accuracy),
+                icon: 'locate-outline' as const,
+                color: colors.success,
+              },
+            ].map((tile) => (
+              <Card key={tile.label} style={styles.statTile}>
+                <Ionicons name={tile.icon} size={18} color={tile.color} />
+                <Text allowFontScaling style={styles.statTileVal}>
+                  {tile.val}
+                </Text>
+                <Text allowFontScaling numberOfLines={1} style={styles.statTileLabel}>
+                  {tile.label}
+                </Text>
+              </Card>
+            ))}
+          </View>
+
+          {/* Best Category */}
+          <Card style={styles.bestCatCard}>
+            <Text allowFontScaling style={styles.statLineKey}>
+              {t('profile.bestCategory')}
+            </Text>
+            <Text allowFontScaling style={styles.statLineVal}>
+              {stats?.best_category ? t(`categories.${stats.best_category}`) : '—'}
+            </Text>
+          </Card>
+        </View>
+      ) : null}
+
+      {activeTab === 'badges' ? (
+        <View style={styles.tabBody}>
+          <Card style={styles.sectionCard}>
+            <View style={styles.badgesHeader}>
+              <Text allowFontScaling style={styles.sectionLabel}>
+                {t('profile.achievements')}
+              </Text>
+              <View style={styles.badgesCountPill}>
+                <Text allowFontScaling={false} style={styles.badgesCountText}>
+                  {unlockedBadgesCount}/{totalBadgesCount}
+                </Text>
+              </View>
+            </View>
+            {achievements.length === 0 ? (
+              <Text allowFontScaling style={styles.emptySmall}>
+                {language === 'ru' ? 'Пока нет достижений' : 'No achievements yet'}
+              </Text>
+            ) : (
+              <View style={styles.achGrid}>
+                {achievements.map((a) => {
+                  const unlocked = Boolean(a.unlocked_at);
+                  return (
+                    <View key={a.code} style={[styles.achTile, !unlocked && styles.achLocked]}>
+                      <Text style={styles.achIcon}>{a.icon || '🏅'}</Text>
+                      <Text allowFontScaling numberOfLines={2} style={styles.achTitle}>
+                        {a.title}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </Card>
+        </View>
+      ) : null}
+
+      {activeTab === 'history' ? (
+        <View style={styles.tabBody}>
+          {/* Match History */}
+          <Card style={styles.sectionCard}>
+            <Text allowFontScaling style={styles.sectionLabel}>
+              {t('profile.matchHistory')}
+            </Text>
+            {matches.length === 0 ? (
+              <Text allowFontScaling style={styles.emptySmall}>
+                {t('profile.noMatches')}
+              </Text>
+            ) : (
+              matches.map((m) => {
+                const resColor =
+                  m.result === 'win' ? colors.success : m.result === 'loss' ? colors.error : colors.warning;
+                return (
+                  <Pressable
+                    key={m.match_id}
+                    onPress={() => router.push({ pathname: '/result/[id]', params: { id: m.match_id } })}
+                    style={styles.listRow}
+                  >
+                    <View style={[styles.resBadge, { backgroundColor: `${resColor}22`, borderColor: resColor }]}>
+                      <Text allowFontScaling style={[styles.resText, { color: resColor }]}>
+                        {m.result.toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={styles.flex}>
+                      <Text allowFontScaling style={styles.rowTitle}>
+                        {m.my_score} – {m.best_opponent_score} · {t(`modes.${m.mode}Short`)}
+                      </Text>
+                      <Text allowFontScaling numberOfLines={1} style={styles.rowSub}>
+                        {m.opponents.map((o) => `@${o.username}`).join(', ')}
+                      </Text>
+                    </View>
+                    <Text allowFontScaling style={[styles.rowVal, { color: resColor }]}>
+                      {m.rating_change !== null ? formatRatingDelta(m.rating_change) : '—'}
+                    </Text>
+                  </Pressable>
+                );
+              })
+            )}
+          </Card>
+
+          {/* Top Found Items */}
+          <Card style={styles.sectionCard}>
+            <Text allowFontScaling style={styles.sectionLabel}>
+              {t('profile.items')}
+            </Text>
+            {items.length === 0 ? (
+              <Text allowFontScaling style={styles.emptySmall}>
+                {t('profile.noItems')}
+              </Text>
+            ) : (
+              items.map((it) => (
+                <Pressable
+                  key={it.item_id}
+                  onPress={() => router.push({ pathname: '/item/[id]', params: { id: it.item_id } })}
+                  style={styles.listRow}
+                >
+                  <Text style={styles.rowEmoji}>{it.icon}</Text>
+                  <View style={styles.flex}>
+                    <Text allowFontScaling style={styles.rowTitle}>
+                      {localizeItemName(it, language)}
+                    </Text>
+                    <Text allowFontScaling style={styles.rowSub}>
+                      {t('itemStat.foundTimes', { count: it.found_count })}
+                    </Text>
+                  </View>
+                  <Text allowFontScaling style={styles.rowVal}>
+                    {formatElapsedMs(it.best_find_ms)}
+                  </Text>
+                </Pressable>
+              ))
+            )}
+          </Card>
+
+          {/* Category Mastery */}
+          {categories.length > 0 ? (
+            <Card style={styles.sectionCard}>
+              <Text allowFontScaling style={styles.sectionLabel}>
+                {t('profile.categoryMastery')}
+              </Text>
+              {categories.map((c) => (
+                <View key={c.category} style={styles.catRow}>
+                  <View style={styles.catTop}>
+                    <View style={styles.catNameWrap}>
+                      <CategoryArtwork category={c.category} size={24} />
+                      <Text allowFontScaling style={styles.catName}>
+                        {t(`categories.${c.category}`)}
+                      </Text>
+                    </View>
+                    <Text allowFontScaling style={styles.catPct}>
+                      {formatPercent(c.mastery)}
+                    </Text>
+                  </View>
+                  <ProgressBar value={c.mastery} color={colors.electricBlue} height={6} />
+                </View>
+              ))}
+            </Card>
+          ) : null}
+        </View>
+      ) : null}
 
       <RanksModal
         visible={ranksOpen}
@@ -437,13 +509,9 @@ export default function ProfileScreen() {
                 key={a.key}
                 disabled={savingAvatar !== null}
                 onPress={() => void handleSelectAvatar(a.key)}
-                style={[
-                  styles.avatarPick,
-                  { backgroundColor: a.bg },
-                  active && styles.avatarPickActive,
-                ]}
+                style={[styles.avatarPickWrap, active && styles.avatarPickActive]}
               >
-                <Text style={styles.avatarPickEmoji}>{a.emoji}</Text>
+                <Avatar avatarKey={a.key} size={56} ringColor={active ? colors.neonLime : undefined} />
               </Pressable>
             );
           })}
@@ -572,25 +640,45 @@ const makeStyles = (c: PaletteColors) => ({
     justifyContent: 'center' as const,
     paddingVertical: spacing.xs,
   },
-  avatarPick: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    borderWidth: 2,
-    borderColor: 'transparent',
+  avatarPickWrap: {
+    borderRadius: 32,
+    padding: 2,
   },
   avatarPickActive: {
-    borderColor: c.neonLime,
-    transform: [{ scale: 1.08 }],
-  },
-  avatarPickEmoji: {
-    fontSize: 30,
+    transform: [{ scale: 1.06 }],
   },
   adminBtn: {
     marginTop: spacing.xs,
     width: '100%' as const,
+  },
+  segment: {
+    flexDirection: 'row' as const,
+    backgroundColor: c.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    borderColor: c.surfaceBorder,
+    padding: 3,
+  },
+  segBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: radius.sm,
+    alignItems: 'center' as const,
+  },
+  segActive: {
+    backgroundColor: c.neonLime,
+  },
+  segText: {
+    color: c.textSecondary,
+    fontSize: 13,
+    fontWeight: '800' as const,
+  },
+  segTextActive: {
+    color: c.inkOnLime,
+  },
+  tabBody: {
+    gap: spacing.md,
   },
   wldRow: {
     flexDirection: 'row' as const,
@@ -613,6 +701,36 @@ const makeStyles = (c: PaletteColors) => ({
     fontWeight: '900' as const,
     letterSpacing: 0.6,
   },
+  tilesGrid: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: spacing.sm,
+  },
+  statTile: {
+    width: '48.2%' as const,
+    alignItems: 'center' as const,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+    gap: 4,
+  },
+  statTileVal: {
+    color: c.textPrimary,
+    fontSize: 18,
+    fontWeight: '900' as const,
+  },
+  statTileLabel: {
+    color: c.textMuted,
+    fontSize: 10,
+    fontWeight: '800' as const,
+    letterSpacing: 0.4,
+    textAlign: 'center' as const,
+  },
+  bestCatCard: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    paddingVertical: spacing.md,
+  },
   sectionCard: {
     gap: spacing.sm,
   },
@@ -622,6 +740,24 @@ const makeStyles = (c: PaletteColors) => ({
     fontWeight: '900' as const,
     letterSpacing: 1,
     textTransform: 'uppercase' as const,
+  },
+  badgesHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+  },
+  badgesCountPill: {
+    backgroundColor: c.primarySoft,
+    borderColor: c.neonLime,
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  badgesCountText: {
+    color: c.neonLime,
+    fontSize: 11,
+    fontWeight: '900' as const,
   },
   ratingMetaRow: {
     flexDirection: 'row' as const,
@@ -644,22 +780,15 @@ const makeStyles = (c: PaletteColors) => ({
     fontSize: 10,
     fontWeight: '800' as const,
   },
-  statLine: {
-    flexDirection: 'row' as const,
-    justifyContent: 'space-between' as const,
-    paddingVertical: 4,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: c.surfaceBorder,
-  },
   statLineKey: {
     color: c.textSecondary,
     fontSize: 13,
-    fontWeight: '600' as const,
+    fontWeight: '700' as const,
   },
   statLineVal: {
     color: c.textPrimary,
     fontSize: 14,
-    fontWeight: '800' as const,
+    fontWeight: '900' as const,
   },
   achGrid: {
     flexDirection: 'row' as const,

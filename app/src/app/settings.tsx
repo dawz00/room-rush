@@ -25,7 +25,7 @@ import {
 import { useAuth } from '@/lib/authContext';
 import { setHapticsEnabled, setSoundEnabled } from '@/lib/feedback';
 import type { BlockedUser, Language, ProfileSettings } from '@/lib/types';
-import { AVATARS, radius, spacing, THEME_LIST, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
+import { radius, spacing, THEME_LIST, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function SettingsScreen() {
   const {
@@ -45,9 +45,7 @@ export default function SettingsScreen() {
   const styles = useThemedStyles(makeStyles);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
 
-  const [displayName, setDisplayName] = useState(profile?.display_name ?? '');
   const [username, setUsername] = useState(profile?.username ?? '');
-  const [avatar, setAvatar] = useState(profile?.avatar ?? AVATARS[0].key);
   const [settings, setSettings] = useState<ProfileSettings>({
     sound: profile?.settings?.sound ?? true,
     haptics: profile?.settings?.haptics ?? true,
@@ -71,12 +69,10 @@ export default function SettingsScreen() {
     setSaving(true);
     try {
       await updateProfile({
-        display_name: displayName.trim() || undefined,
         username:
           username.trim().toLowerCase() !== profile?.username
             ? username.trim().toLowerCase()
             : undefined,
-        avatar,
         language,
         settings,
       });
@@ -165,13 +161,6 @@ export default function SettingsScreen() {
         <Text allowFontScaling style={styles.sectionLabel}>
           {t('settings.profileSection')}
         </Text>
-        <Text allowFontScaling style={styles.label}>{t('settings.displayName')}</Text>
-        <TextInput
-          value={displayName}
-          onChangeText={setDisplayName}
-          style={styles.input}
-          placeholderTextColor={colors.textMuted}
-        />
         <Text allowFontScaling style={styles.label}>{t('settings.username')}</Text>
         <TextInput
           value={username}
@@ -181,23 +170,17 @@ export default function SettingsScreen() {
           placeholderTextColor={colors.textMuted}
         />
         <Text allowFontScaling style={styles.hint}>{t('settings.usernameCooldown')}</Text>
-
-        <Text allowFontScaling style={styles.label}>{t('settings.avatar')}</Text>
-        <View style={styles.avatarGrid}>
-          {AVATARS.map((a) => (
-            <Pressable
-              key={a.key}
-              onPress={() => setAvatar(a.key)}
-              style={[
-                styles.avatarPick,
-                { backgroundColor: a.bg },
-                avatar === a.key && styles.avatarSelected,
-              ]}
-            >
-              <Text style={styles.avatarEmoji}>{a.emoji}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <Pressable
+          onPress={() => router.push('/(tabs)/profile')}
+          style={styles.styleNoteRow}
+        >
+          <Ionicons name="sparkles-outline" size={14} color={colors.neonLime} />
+          <Text allowFontScaling style={styles.styleNoteText}>
+            {language === 'ru'
+              ? 'Аватар и стиль: Профиль → Изменить или Магазин'
+              : 'Avatar & style: Profile → Customize or Shop'}
+          </Text>
+        </Pressable>
         <Button title={t('common.save')} loading={saving} onPress={handleSave} style={styles.saveBtn} />
       </Card>
 
@@ -504,18 +487,18 @@ const makeStyles = (c: PaletteColors) => ({
     fontSize: 15,
   },
   hint: { color: c.textMuted, fontSize: 12 },
-  avatarGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: spacing.xs },
-  avatarPick: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+  styleNoteRow: {
+    flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    borderWidth: 2,
-    borderColor: 'transparent',
+    gap: 6,
+    paddingVertical: 6,
   },
-  avatarSelected: { borderColor: c.neonLime },
-  avatarEmoji: { fontSize: 22 },
+  styleNoteText: {
+    color: c.textSecondary,
+    fontSize: 12,
+    fontWeight: '700' as const,
+    flexShrink: 1,
+  },
   saveBtn: { marginTop: spacing.xs },
   langRow: { flexDirection: 'row' as const, gap: spacing.sm },
   langBtn: {

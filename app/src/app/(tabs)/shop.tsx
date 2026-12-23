@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Avatar, Button, Card, EmptyState, LoadingState, Screen, useToast } from '@/components/ui';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Avatar, Button, Card, EmptyState, is3DAvatar, LoadingState, Screen, useToast } from '@/components/ui';
 import { buyCosmetic, equipCosmetic, getFriendlyError, getShopItems } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import { playSound, triggerHaptic } from '@/lib/feedback';
@@ -14,6 +14,14 @@ function resolveAvatarKey(item: CosmeticItem): string | null {
   if (AVATAR_MAP[stripped]) return stripped;
   if (AVATAR_MAP[item.code]) return item.code;
   return null;
+}
+
+function chunkPairs<T>(arr: T[]): [T, T | undefined][] {
+  const rows: [T, T | undefined][] = [];
+  for (let i = 0; i < arr.length; i += 2) {
+    rows.push([arr[i], arr[i + 1]]);
+  }
+  return rows;
 }
 
 export default function ShopTabScreen() {
@@ -50,7 +58,8 @@ export default function ShopTabScreen() {
   }, [loadShop]);
 
   const coins = profile?.coins ?? 0;
-  const visibleItems = items.filter((it) => it.slot === slot);
+  const visibleItems = useMemo(() => items.filter((it) => it.slot === slot), [items, slot]);
+  const rows = useMemo(() => chunkPairs(visibleItems), [visibleItems]);
 
   const handleAction = async (item: CosmeticItem) => {
     if (busyCode) return;
@@ -93,199 +102,211 @@ export default function ShopTabScreen() {
     }
   };
 
-  return (
-    <Screen scroll contentStyle={styles.content}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text allowFontScaling style={styles.title}>
-          {language === 'ru' ? 'МАГАЗИН' : 'SHOP'}
-        </Text>
-        <View style={styles.coinsPill}>
-          <Text allowFontScaling={false} style={styles.coinsText}>
-            🪙 {coins}
+  const renderCard = (item: CosmeticItem) => {
+    const name = language === 'ru' ? item.name_ru : item.name_en;
+    const desc = language === 'ru' ? item.description_ru : item.description_en;
+    const accent = item.accent_color || colors.neonLime;
+    const isAchievementOnly = !item.owned && Boolean(item.required_achievement);
+    const canAfford = coins >= item.price_coins;
+    const avatarKey = item.slot === 'avatar' ? resolveAvatarKey(item) : null;
+    const show3DBadge = item.slot === 'avatar' && is3DAvatar(avatarKey);
+    const isAvatarEquipped = item.slot === 'avatar' && item.equipped;
+
+    let actionLabel =
+      language === 'ru'
+        ? `КУПИТЬ ${item.price_coins}`
+        : `BUY ${item.price_coins}`;
+    let actionVariant: 'primary' | 'secondary' | 'blue' = 'primary';
+
+    if (isAvatarEquipped) {
+      actionLabel = language === 'ru' ? 'НАДЕТО' : 'EQUIPPED';
+      actionVariant = 'secondary';
+    } else if (item.equipped) {
+      actionLabel = language === 'ru' ? 'СНЯТЬ' : 'UNEQUIP';
+      actionVariant = 'secondary';
+    } else if (item.owned) {
+      actionLabel = language === 'ru' ? 'НАДЕТЬ' : 'EQUIP';
+      actionVariant = 'blue';
+    } else if (isAchievementOnly) {
+      actionLabel = language === 'ru' ? 'АЧИВКА' : 'LOCKED';
+      actionVariant = 'secondary';
+    }
+
+    return (
+      <Card
+        key={item.code}
+        accentColor={item.equipped ? accent : undefined}
+        style={styles.gridCard}
+      >
+        {/* Top corner badges */}
+        {show3DBadge ? (
+          <View style={styles.badge3D}>
+            <Text allowFontScaling={false} style={styles.badge3DText}>
+              3D
+            </Text>
+          </View>
+        ) : null}
+        {item.equipped ? (
+          <View
+            style={[
+              styles.equippedDot,
+              { backgroundColor: accent },
+            ]}
+          />
+        ) : null}
+
+        {/* Centered Preview */}
+        <View style={styles.previewWrap}>
+          {item.slot === 'avatar' ? (
+            avatarKey ? (
+              <Avatar
+                avatarKey={avatarKey}
+                size={64}
+                ringColor={item.equipped ? accent : undefined}
+              />
+            ) : (
+              <View
+                style={[
+                  styles.emojiFallback,
+                  {
+                    backgroundColor: `${accent}33`,
+                    borderColor: item.equipped ? accent : colors.surfaceBorder,
+                  },
+                ]}
+              >
+                <Text style={styles.emojiFallbackText}>{item.icon || '✨'}</Text>
+              </View>
+            )
+          ) : item.slot === 'frame' ? (
+            <Avatar
+              avatarKey={profile?.avatar}
+              size={64}
+              frameCode={item.code}
+            />
+          ) : (
+            <View
+              style={[
+                styles.titlePreview,
+                { borderColor: accent, backgroundColor: `${accent}20` },
+              ]}
+            >
+              <Text
+                allowFontScaling={false}
+                numberOfLines={2}
+                style={[styles.titlePreviewText, { color: accent }]}
+              >
+                ✦ {name}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {/* Meta */}
+        <View style={styles.itemMeta}>
+          <Text allowFontScaling numberOfLines={1} style={styles.itemName}>
+            {name}
+          </Text>
+          <Text allowFontScaling numberOfLines={2} style={styles.itemDesc}>
+            {isAchievementOnly ? `🏆 ${item.required_achievement}` : desc || ' '}
           </Text>
         </View>
-      </View>
 
-      {/* 3 Slot Tabs */}
-      <View style={styles.segment}>
-        {(
-          [
-            { id: 'avatar' as const, label: language === 'ru' ? 'Аватарки' : 'Avatars' },
-            { id: 'frame' as const, label: language === 'ru' ? 'Рамки' : 'Frames' },
-            { id: 'title' as const, label: language === 'ru' ? 'Звания' : 'Titles' },
-          ]
-        ).map((tab) => {
-          const active = slot === tab.id;
-          return (
-            <Pressable
-              key={tab.id}
-              onPress={() => setSlot(tab.id)}
-              style={[styles.segBtn, active && styles.segActive]}
-            >
-              <Text allowFontScaling style={[styles.segText, active && styles.segTextActive]}>
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {loading ? (
-        <LoadingState label={language === 'ru' ? 'Загрузка...' : 'Loading...'} />
-      ) : visibleItems.length === 0 ? (
-        <EmptyState
-          icon="🛍️"
-          title={
-            language === 'ru'
-              ? 'Пока нет товаров в этой категории'
-              : 'No items in this category yet'
-          }
+        {/* Single Clean Action Button */}
+        <Button
+          title={actionLabel}
+          variant={actionVariant}
+          size="sm"
+          loading={busyCode === item.code}
+          disabled={isAvatarEquipped || isAchievementOnly || (!item.owned && !canAfford)}
+          onPress={() => void handleAction(item)}
+          style={styles.actionBtn}
         />
-      ) : (
-        <View style={styles.list}>
-          {visibleItems.map((item) => {
-            const name = language === 'ru' ? item.name_ru : item.name_en;
-            const desc = language === 'ru' ? item.description_ru : item.description_en;
-            const accent = item.accent_color || colors.neonLime;
-            const isAchievementOnly = !item.owned && Boolean(item.required_achievement);
-            const canAfford = coins >= item.price_coins;
-            const avatarKey = item.slot === 'avatar' ? resolveAvatarKey(item) : null;
-            const isAvatarEquipped = item.slot === 'avatar' && item.equipped;
+      </Card>
+    );
+  };
 
-            let actionLabel =
-              language === 'ru'
-                ? `КУПИТЬ · 🪙 ${item.price_coins}`
-                : `BUY · 🪙 ${item.price_coins}`;
-            let actionVariant: 'primary' | 'secondary' | 'blue' = 'primary';
+  return (
+    <Screen padded={false}>
+      {/* Sticky Compact Header */}
+      <View style={styles.stickyHeader}>
+        <View style={styles.headerRow}>
+          <Text allowFontScaling style={styles.title}>
+            {language === 'ru' ? 'МАГАЗИН' : 'SHOP'}
+          </Text>
+          <View style={styles.coinsPill}>
+            <Text allowFontScaling={false} style={styles.coinsText}>
+              🪙 {coins}
+            </Text>
+          </View>
+        </View>
 
-            if (isAvatarEquipped) {
-              actionLabel = language === 'ru' ? 'НАДЕТО' : 'EQUIPPED';
-              actionVariant = 'secondary';
-            } else if (item.equipped) {
-              actionLabel = language === 'ru' ? 'СНЯТЬ' : 'UNEQUIP';
-              actionVariant = 'secondary';
-            } else if (item.owned) {
-              actionLabel = language === 'ru' ? 'НАДЕТЬ' : 'EQUIP';
-              actionVariant = 'blue';
-            } else if (isAchievementOnly) {
-              actionLabel = language === 'ru' ? 'ЗА ДОСТИЖЕНИЕ' : 'ACHIEVEMENT';
-              actionVariant = 'secondary';
-            }
-
+        {/* 3 Slot Tabs */}
+        <View style={styles.segment}>
+          {(
+            [
+              { id: 'avatar' as const, label: language === 'ru' ? 'Аватарки' : 'Avatars' },
+              { id: 'frame' as const, label: language === 'ru' ? 'Рамки' : 'Frames' },
+              { id: 'title' as const, label: language === 'ru' ? 'Звания' : 'Titles' },
+            ]
+          ).map((tab) => {
+            const active = slot === tab.id;
             return (
-              <Card
-                key={item.code}
-                accentColor={item.equipped ? accent : undefined}
-                style={styles.itemCard}
+              <Pressable
+                key={tab.id}
+                onPress={() => setSlot(tab.id)}
+                style={[styles.segBtn, active && styles.segActive]}
               >
-                <View style={styles.itemTop}>
-                  {item.slot === 'avatar' ? (
-                    avatarKey ? (
-                      <Avatar
-                        avatarKey={avatarKey}
-                        size={56}
-                        ringColor={item.equipped ? accent : undefined}
-                      />
-                    ) : (
-                      <View
-                        style={[
-                          styles.emojiFallback,
-                          {
-                            backgroundColor: `${accent}33`,
-                            borderColor: item.equipped ? accent : colors.surfaceBorder,
-                          },
-                        ]}
-                      >
-                        <Text style={styles.emojiFallbackText}>{item.icon || '✨'}</Text>
-                      </View>
-                    )
-                  ) : item.slot === 'frame' ? (
-                    <Avatar
-                      avatarKey={profile?.avatar}
-                      size={56}
-                      frameCode={item.code}
-                    />
-                  ) : (
-                    <View
-                      style={[
-                        styles.titlePreview,
-                        { borderColor: accent, backgroundColor: `${accent}20` },
-                      ]}
-                    >
-                      <Text
-                        allowFontScaling={false}
-                        numberOfLines={1}
-                        style={[styles.titlePreviewText, { color: accent }]}
-                      >
-                        ✦ {name}
-                      </Text>
-                    </View>
-                  )}
-
-                  <View style={styles.itemMeta}>
-                    <View style={styles.nameRow}>
-                      <Text allowFontScaling numberOfLines={1} style={styles.itemName}>
-                        {name}
-                      </Text>
-                      {item.equipped ? (
-                        <View
-                          style={[
-                            styles.equippedTag,
-                            { backgroundColor: `${accent}22`, borderColor: accent },
-                          ]}
-                        >
-                          <Text
-                            allowFontScaling={false}
-                            style={[styles.equippedTagText, { color: accent }]}
-                          >
-                            {language === 'ru' ? 'НАДЕТО' : 'EQUIPPED'}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-                    {desc ? (
-                      <Text allowFontScaling numberOfLines={2} style={styles.itemDesc}>
-                        {desc}
-                      </Text>
-                    ) : null}
-                    {!item.owned ? (
-                      <Text allowFontScaling style={styles.priceHint}>
-                        {isAchievementOnly
-                          ? language === 'ru'
-                            ? `🏆 ${item.required_achievement}`
-                            : `🏆 ${item.required_achievement}`
-                          : `🪙 ${item.price_coins}`}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-
-                <Button
-                  title={actionLabel}
-                  variant={actionVariant}
-                  size="sm"
-                  loading={busyCode === item.code}
-                  disabled={isAvatarEquipped || isAchievementOnly || (!item.owned && !canAfford)}
-                  onPress={() => void handleAction(item)}
-                  style={styles.actionBtn}
-                />
-              </Card>
+                <Text allowFontScaling style={[styles.segText, active && styles.segTextActive]}>
+                  {tab.label}
+                </Text>
+              </Pressable>
             );
           })}
         </View>
-      )}
+      </View>
+
+      {/* Scrollable 2-Column Grid */}
+      <ScrollView
+        contentContainerStyle={styles.gridScroll}
+        showsVerticalScrollIndicator={false}
+      >
+        {loading ? (
+          <LoadingState label={language === 'ru' ? 'Загрузка...' : 'Loading...'} />
+        ) : visibleItems.length === 0 ? (
+          <EmptyState
+            icon="🛍️"
+            title={
+              language === 'ru'
+                ? 'Пока нет товаров в этой категории'
+                : 'No items in this category yet'
+            }
+          />
+        ) : (
+          <View style={styles.gridRows}>
+            {rows.map(([left, right]) => (
+              <View key={left.code} style={styles.gridRow}>
+                {renderCard(left)}
+                {right ? renderCard(right) : <View style={styles.gridSpacer} />}
+              </View>
+            ))}
+          </View>
+        )}
+      </ScrollView>
     </Screen>
   );
 }
 
 const makeStyles = (c: PaletteColors) => ({
-  content: {
+  stickyHeader: {
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.xxl,
-    gap: spacing.md,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
+    backgroundColor: c.bg,
+    borderBottomWidth: 1,
+    borderBottomColor: c.surfaceBorder,
   },
-  header: {
+  headerRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
@@ -293,7 +314,7 @@ const makeStyles = (c: PaletteColors) => ({
   },
   title: {
     color: c.textPrimary,
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '900' as const,
     letterSpacing: 0.6,
   },
@@ -304,7 +325,7 @@ const makeStyles = (c: PaletteColors) => ({
     borderColor: '#EBB73B',
     borderRadius: radius.full,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 5,
   },
   coinsText: {
     color: '#EBB73B',
@@ -322,7 +343,7 @@ const makeStyles = (c: PaletteColors) => ({
   },
   segBtn: {
     flex: 1,
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderRadius: radius.sm,
     alignItems: 'center' as const,
   },
@@ -337,82 +358,110 @@ const makeStyles = (c: PaletteColors) => ({
   segTextActive: {
     color: c.inkOnLime,
   },
-  list: {
+  gridScroll: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxxl,
+  },
+  gridRows: {
     gap: spacing.sm,
   },
-  itemCard: {
+  gridRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'stretch' as const,
     gap: spacing.sm,
+  },
+  gridSpacer: {
+    flex: 1,
+  },
+  gridCard: {
+    flex: 1,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     padding: spacing.md,
+    gap: spacing.sm,
     borderBottomWidth: 4,
     borderBottomColor: c.surfaceBorder,
+    position: 'relative' as const,
+    minHeight: 204,
   },
-  itemTop: {
-    flexDirection: 'row' as const,
+  badge3D: {
+    position: 'absolute' as const,
+    top: 8,
+    left: 8,
+    backgroundColor: c.primarySoft,
+    borderColor: c.neonLime,
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    zIndex: 2,
+  },
+  badge3DText: {
+    color: c.neonLime,
+    fontSize: 9,
+    fontWeight: '900' as const,
+    letterSpacing: 0.4,
+  },
+  equippedDot: {
+    position: 'absolute' as const,
+    top: 10,
+    right: 10,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    zIndex: 2,
+  },
+  previewWrap: {
+    height: 70,
     alignItems: 'center' as const,
-    gap: spacing.md,
+    justifyContent: 'center' as const,
+    marginTop: 4,
   },
   emojiFallback: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     borderWidth: 2,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
   emojiFallbackText: {
-    fontSize: 28,
+    fontSize: 32,
   },
   titlePreview: {
-    borderRadius: radius.full,
+    borderRadius: radius.md,
     borderWidth: 1.5,
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    maxWidth: 130,
+    paddingVertical: 8,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
+    maxWidth: '100%' as const,
   },
   titlePreviewText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900' as const,
+    textAlign: 'center' as const,
   },
   itemMeta: {
-    flex: 1,
-    minWidth: 0,
-    gap: 3,
-  },
-  nameRow: {
-    flexDirection: 'row' as const,
+    width: '100%' as const,
     alignItems: 'center' as const,
-    flexWrap: 'wrap' as const,
-    gap: 6,
+    gap: 2,
+    flex: 1,
+    justifyContent: 'flex-start' as const,
   },
   itemName: {
     color: c.textPrimary,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '900' as const,
-    flexShrink: 1,
-  },
-  equippedTag: {
-    borderRadius: radius.full,
-    borderWidth: 1,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-  },
-  equippedTagText: {
-    fontSize: 9,
-    fontWeight: '900' as const,
-    letterSpacing: 0.4,
+    textAlign: 'center' as const,
   },
   itemDesc: {
     color: c.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  priceHint: {
-    color: '#EBB73B',
-    fontSize: 12,
-    fontWeight: '800' as const,
-    marginTop: 2,
+    fontSize: 11,
+    lineHeight: 14,
+    textAlign: 'center' as const,
+    minHeight: 28,
   },
   actionBtn: {
     width: '100%' as const,

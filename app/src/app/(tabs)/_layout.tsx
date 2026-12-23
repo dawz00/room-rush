@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/authContext';
 import { useAppTheme } from '@/theme';
 
@@ -19,7 +19,7 @@ export default function TabsLayout() {
           backgroundColor: colors.surface,
           borderTopColor: colors.surfaceBorder,
           borderTopWidth: 1,
-          height: Platform.OS === 'ios' ? 84 : 64,
+          height: Platform.OS === 'ios' ? 88 : 68,
           paddingBottom: Platform.OS === 'ios' ? 24 : 8,
           paddingTop: 8,
         },
@@ -30,15 +30,6 @@ export default function TabsLayout() {
         },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: t('tabs.home'),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="flash" size={size} color={typeof color === 'string' ? color : colors.textMuted} />
-          ),
-        }}
-      />
       <Tabs.Screen
         name="leaderboard"
         options={{
@@ -58,6 +49,37 @@ export default function TabsLayout() {
               size={size}
               color={typeof color === 'string' ? color : colors.textMuted}
             />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: t('tabs.home'),
+          tabBarLabelStyle: {
+            fontSize: 11,
+            fontWeight: '900',
+            letterSpacing: 0.4,
+            marginTop: 2,
+          },
+          tabBarIcon: ({ focused }) => (
+            <View
+              style={[
+                styles.homePill,
+                {
+                  backgroundColor: focused ? colors.neonLime : colors.primarySoft,
+                  borderColor: focused ? colors.neonLimeDark : colors.neonLime,
+                  shadowColor: colors.neonLime,
+                  shadowOpacity: focused ? 0.38 : 0.14,
+                },
+              ]}
+            >
+              <Ionicons
+                name="flash"
+                size={24}
+                color={focused ? colors.inkOnLime : colors.neonLime}
+              />
+            </View>
           ),
         }}
       />
@@ -82,3 +104,19 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  homePill: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 2,
+    borderBottomWidth: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -18,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 8,
+    elevation: 6,
+  },
+});

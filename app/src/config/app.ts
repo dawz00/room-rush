@@ -1,7 +1,7 @@
 import type { Mode } from '@/lib/types';
 
 export const APP_NAME = 'ROOM RUSH';
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.4.0';
 export const APP_SCHEME = 'roomrush';
 export const SUPPORT_EMAIL = 'support@roomrush.app';
 

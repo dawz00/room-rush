@@ -289,19 +289,91 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      {/* Hero Title + PLAY NOW */}
-      <View style={styles.hero}>
+      {/* Upper-Middle Cards: Daily Rush & Play with Friends */}
+      <View style={styles.upperCards}>
+        <Pressable
+          onPress={() => router.push('/daily')}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <Card accentColor={colors.electricBlue} style={styles.dailyCard}>
+            <View style={styles.dailyRow}>
+              <View style={[styles.tileIcon, { backgroundColor: colors.accentSoft }]}>
+                <Ionicons name="flame" size={22} color={colors.electricBlue} />
+              </View>
+              <View style={[styles.flex, { minWidth: 0 }]}>
+                <Text allowFontScaling style={styles.dailyTitle}>
+                  {t('home.dailyChallenge')}
+                </Text>
+                <Text allowFontScaling style={styles.dailySub}>
+                  {t('home.dailyChallengeSub')}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.electricBlue} />
+            </View>
+          </Card>
+        </Pressable>
+
+        <Pressable
+          onPress={() => setFriendsModalOpen(true)}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <Card style={styles.friendsCard}>
+            <View style={styles.dailyRow}>
+              <View style={[styles.tileIcon, { backgroundColor: 'rgba(79,124,255,0.2)' }]}>
+                <Ionicons name="people" size={22} color={colors.electricBlue} />
+              </View>
+              <View style={[styles.flex, { minWidth: 0 }]}>
+                <Text allowFontScaling style={styles.dailyTitle}>
+                  {t('home.playWithFriends')}
+                </Text>
+                <Text allowFontScaling style={styles.dailySub}>
+                  {t('home.createLobby')} · {t('home.joinByCode')}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+            </View>
+          </Card>
+        </Pressable>
+
+        {/* Compact Stats Strip */}
+        <View style={styles.statsRow}>
+          <Card style={styles.statBox}>
+            <Text allowFontScaling style={styles.statValue}>
+              {profile?.wins ?? 0}
+            </Text>
+            <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
+              {t('home.wins')}
+            </Text>
+          </Card>
+          <Card style={styles.statBox}>
+            <Text allowFontScaling style={[styles.statValue, { color: colors.warning }]}>
+              {profile?.current_streak ?? 0}
+            </Text>
+            <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
+              {t('home.streak')}
+            </Text>
+          </Card>
+          <Card style={styles.statBox}>
+            <Text
+              allowFontScaling
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[styles.statValue, { color: lastResultColor, fontSize: 16 }]}
+            >
+              {lastResultLabel}
+            </Text>
+            <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
+              {t('home.lastResult')}
+            </Text>
+          </Card>
+        </View>
+      </View>
+
+      {/* Lower-Middle Thumb Zone: Mode chips + PLAY NOW + Categories */}
+      <View style={styles.thumbZone}>
         <Text allowFontScaling style={styles.heroKicker}>
           {APP_NAME}
         </Text>
-        <Button
-          title={t('home.playNow')}
-          subtitle={`${t('home.playNowSub')} · ${t(`modes.${selectedMode}Short`)}`}
-          size="xl"
-          onPress={() => handleStartMatchmaking(selectedMode)}
-          leftIcon={<Ionicons name="flash" size={28} color={colors.inkOnLime} />}
-          style={styles.playBtn}
-        />
         <View style={styles.modeBadgesRow}>
           {(['1v1', '2v2', 'ffa3', 'ffa4'] as Mode[]).map((m) => {
             const active = m === selectedMode;
@@ -331,6 +403,15 @@ export default function HomeScreen() {
             );
           })}
         </View>
+
+        <Button
+          title={t('home.playNow')}
+          subtitle={`${t('home.playNowSub')} · ${t(`modes.${selectedMode}Short`)}`}
+          size="xl"
+          onPress={() => handleStartMatchmaking(selectedMode)}
+          leftIcon={<Ionicons name="flash" size={28} color={colors.inkOnLime} />}
+          style={styles.playBtn}
+        />
 
         <View style={styles.catToggleWrap}>
           <Pressable
@@ -396,94 +477,11 @@ export default function HomeScreen() {
             </View>
           </Card>
         ) : null}
+
+        <Text allowFontScaling={false} style={styles.versionFooter}>
+          {APP_NAME} · v{APP_VERSION}
+        </Text>
       </View>
-
-      {/* Secondary Actions */}
-      <View style={styles.actionsGrid}>
-        <Pressable
-          onPress={() => setFriendsModalOpen(true)}
-          style={({ pressed }) => [styles.actionTile, pressed && styles.pressed]}
-        >
-          <View style={[styles.tileIcon, { backgroundColor: 'rgba(79,124,255,0.2)' }]}>
-            <Ionicons name="people" size={22} color={colors.electricBlue} />
-          </View>
-          <Text allowFontScaling style={styles.tileTitle}>
-            {t('home.playWithFriends')}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => router.push('/(tabs)/leaderboard')}
-          style={({ pressed }) => [styles.actionTile, pressed && styles.pressed]}
-        >
-          <View style={[styles.tileIcon, { backgroundColor: 'rgba(255,200,61,0.18)' }]}>
-            <Ionicons name="trophy" size={22} color="#FFC83D" />
-          </View>
-          <Text allowFontScaling style={styles.tileTitle}>
-            {t('home.leaderboard')}
-          </Text>
-        </Pressable>
-      </View>
-
-      {/* Daily Challenge (Unlocked!) */}
-      <Pressable
-        onPress={() => router.push('/daily')}
-        style={({ pressed }) => pressed && styles.pressed}
-      >
-        <Card accentColor={colors.electricBlue} style={styles.dailyCard}>
-          <View style={styles.dailyRow}>
-            <View style={[styles.tileIcon, { backgroundColor: colors.accentSoft }]}>
-              <Ionicons name="flame" size={22} color={colors.electricBlue} />
-            </View>
-            <View style={[styles.flex, { minWidth: 0 }]}>
-              <Text allowFontScaling style={styles.dailyTitle}>
-                {t('home.dailyChallenge')}
-              </Text>
-              <Text allowFontScaling style={styles.dailySub}>
-                {t('home.dailyChallengeSub')}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.electricBlue} />
-          </View>
-        </Card>
-      </Pressable>
-
-      {/* Bottom Stats Strip */}
-      <View style={styles.statsRow}>
-        <Card style={styles.statBox}>
-          <Text allowFontScaling style={styles.statValue}>
-            {profile?.wins ?? 0}
-          </Text>
-          <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
-            {t('home.wins')}
-          </Text>
-        </Card>
-        <Card style={styles.statBox}>
-          <Text allowFontScaling style={[styles.statValue, { color: colors.warning }]}>
-            {profile?.current_streak ?? 0}
-          </Text>
-          <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
-            {t('home.streak')}
-          </Text>
-        </Card>
-        <Card style={styles.statBox}>
-          <Text
-            allowFontScaling
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={[styles.statValue, { color: lastResultColor, fontSize: 16 }]}
-          >
-            {lastResultLabel}
-          </Text>
-          <Text allowFontScaling numberOfLines={1} style={styles.statLabel}>
-            {t('home.lastResult')}
-          </Text>
-        </Card>
-      </View>
-
-      <Text allowFontScaling={false} style={styles.versionFooter}>
-        {APP_NAME} · v{APP_VERSION}
-      </Text>
 
       {/* Mode Picker for Quick Match */}
       <ModePickerModal
@@ -621,7 +619,9 @@ export default function HomeScreen() {
 
 const makeStyles = (c: PaletteColors) => ({
   content: {
+    flexGrow: 1,
     paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
     gap: spacing.md,
   },
   flex: { flex: 1 },
@@ -752,10 +752,19 @@ const makeStyles = (c: PaletteColors) => ({
     flexDirection: 'row' as const,
     gap: spacing.sm,
   },
-  hero: {
+  upperCards: {
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  friendsCard: {
+    padding: spacing.md,
+  },
+  thumbZone: {
+    marginTop: 'auto' as const,
     alignItems: 'stretch' as const,
     gap: spacing.sm,
-    paddingVertical: spacing.md,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xs,
   },
   heroKicker: {
     color: c.neonLime,

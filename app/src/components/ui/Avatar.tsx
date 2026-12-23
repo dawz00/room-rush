@@ -1,6 +1,20 @@
 import React from 'react';
-import { Text, View, type ViewStyle } from 'react-native';
+import { Image, Text, View, type ImageSourcePropType, type ViewStyle } from 'react-native';
 import { AVATAR_MAP, AVATARS, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
+
+const AVATAR_IMAGES: Record<string, ImageSourcePropType> = {
+  robot: require('../../../assets/avatars/robot.jpg'),
+  ninja: require('../../../assets/avatars/ninja.jpg'),
+  astronaut: require('../../../assets/avatars/astronaut.jpg'),
+  dragon: require('../../../assets/avatars/dragon.jpg'),
+  wizard: require('../../../assets/avatars/wizard.jpg'),
+  dino: require('../../../assets/avatars/dino.jpg'),
+  ghost: require('../../../assets/avatars/ghost.jpg'),
+};
+
+export function is3DAvatar(avatarKey?: string | null): boolean {
+  return Boolean(avatarKey && avatarKey in AVATAR_IMAGES);
+}
 
 const FRAME_COLORS: Record<string, string> = {
   frame_sky: '#4EB8F5',
@@ -25,7 +39,9 @@ interface AvatarProps {
 export function Avatar({ avatarKey, size = 44, ringColor, frameCode, presence, style }: AvatarProps) {
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
-  const def = (avatarKey && AVATAR_MAP[avatarKey]) || AVATARS[0];
+  const resolvedKey = avatarKey ? avatarKey.replace(/^avatar_/, '') : '';
+  const def = (resolvedKey && AVATAR_MAP[resolvedKey]) || AVATARS[0];
+  const avatarImage = resolvedKey ? AVATAR_IMAGES[resolvedKey] : undefined;
   const dotSize = Math.max(10, Math.round(size * 0.26));
   const presenceColor =
     presence === 'online'
@@ -35,6 +51,8 @@ export function Avatar({ avatarKey, size = 44, ringColor, frameCode, presence, s
         : colors.textMuted;
   const frameColor = frameCode ? FRAME_COLORS[frameCode] : undefined;
   const activeRing = frameColor ?? ringColor;
+  const borderWidth = frameColor ? 3 : activeRing ? 2.5 : 1.5;
+  const innerSize = Math.max(12, size - borderWidth * 2);
 
   return (
     <View
@@ -46,7 +64,7 @@ export function Avatar({ avatarKey, size = 44, ringColor, frameCode, presence, s
           borderRadius: size / 2,
           backgroundColor: def.bg,
           borderColor: activeRing ?? colors.surfaceBorder,
-          borderWidth: frameColor ? 3 : activeRing ? 2.5 : 1.5,
+          borderWidth,
         },
         frameColor
           ? {
@@ -60,7 +78,19 @@ export function Avatar({ avatarKey, size = 44, ringColor, frameCode, presence, s
         style,
       ]}
     >
-      <Text style={{ fontSize: Math.round(size * 0.54) }}>{def.emoji}</Text>
+      {avatarImage ? (
+        <Image
+          source={avatarImage}
+          style={{
+            width: innerSize,
+            height: innerSize,
+            borderRadius: innerSize / 2,
+          }}
+          resizeMode="cover"
+        />
+      ) : (
+        <Text style={{ fontSize: Math.round(size * 0.54) }}>{def.emoji}</Text>
+      )}
       {presence ? (
         <View
           style={[
