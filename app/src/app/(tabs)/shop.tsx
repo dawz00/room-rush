@@ -8,6 +8,62 @@ import type { CosmeticItem } from '@/lib/types';
 import { AVATAR_MAP, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 type ShopSlot = 'avatar' | 'frame' | 'title';
+type ShopRarity = 'common' | 'rare' | 'epic' | 'legendary';
+
+const RARITY_ORDER: Record<ShopRarity, number> = {
+  legendary: 0,
+  epic: 1,
+  rare: 2,
+  common: 3,
+};
+
+const RARITY_META: Record<ShopRarity, { color: string; labelRu: string; labelEn: string }> = {
+  legendary: { color: '#EBB73B', labelRu: 'Легенда', labelEn: 'Legend' },
+  epic: { color: '#9D8DF5', labelRu: 'Эпик', labelEn: 'Epic' },
+  rare: { color: '#4EB8F5', labelRu: 'Редкий', labelEn: 'Rare' },
+  common: { color: '#9AB0CA', labelRu: 'Обычный', labelEn: 'Common' },
+};
+
+const LEGENDARY_CODES = new Set([
+  'avatar_dragon',
+  'avatar_astronaut',
+  'title_legend',
+  'frame_gold',
+  'title_rush',
+]);
+
+const EPIC_CODES = new Set([
+  'avatar_robot',
+  'avatar_ninja',
+  'avatar_wizard',
+  'avatar_dino',
+  'avatar_ghost',
+  'frame_obsidian',
+  'frame_aurora',
+  'title_flash',
+  'title_sniper',
+]);
+
+const RARE_CODES = new Set([
+  'avatar_alien',
+  'avatar_unicorn',
+  'avatar_pirate',
+  'avatar_chef',
+  'avatar_detective',
+  'frame_sky',
+  'frame_coral',
+  'frame_lavender',
+  'frame_frost',
+  'title_eagle',
+  'title_ninja',
+]);
+
+function getItemRarity(code: string): ShopRarity {
+  if (LEGENDARY_CODES.has(code)) return 'legendary';
+  if (EPIC_CODES.has(code)) return 'epic';
+  if (RARE_CODES.has(code)) return 'rare';
+  return 'common';
+}
 
 function resolveAvatarKey(item: CosmeticItem): string | null {
   const stripped = item.code.replace(/^avatar_/, '');
@@ -58,7 +114,18 @@ export default function ShopTabScreen() {
   }, [loadShop]);
 
   const coins = profile?.coins ?? 0;
-  const visibleItems = useMemo(() => items.filter((it) => it.slot === slot), [items, slot]);
+  const visibleItems = useMemo(() => {
+    return items
+      .filter((it) => it.slot === slot)
+      .slice()
+      .sort((a, b) => {
+        const ra = RARITY_ORDER[getItemRarity(a.code)];
+        const rb = RARITY_ORDER[getItemRarity(b.code)];
+        if (ra !== rb) return ra - rb;
+        if (b.price_coins !== a.price_coins) return b.price_coins - a.price_coins;
+        return a.code.localeCompare(b.code);
+      });
+  }, [items, slot]);
   const rows = useMemo(() => chunkPairs(visibleItems), [visibleItems]);
 
   const handleAction = async (item: CosmeticItem) => {
@@ -111,6 +178,8 @@ export default function ShopTabScreen() {
     const avatarKey = item.slot === 'avatar' ? resolveAvatarKey(item) : null;
     const show3DBadge = item.slot === 'avatar' && is3DAvatar(avatarKey);
     const isAvatarEquipped = item.slot === 'avatar' && item.equipped;
+    const rarity = getItemRarity(item.code);
+    const rarityMeta = RARITY_META[rarity];
 
     let actionLabel =
       language === 'ru'
@@ -139,21 +208,41 @@ export default function ShopTabScreen() {
         style={styles.gridCard}
       >
         {/* Top corner badges */}
-        {show3DBadge ? (
-          <View style={styles.badge3D}>
-            <Text allowFontScaling={false} style={styles.badge3DText}>
-              3D
-            </Text>
-          </View>
-        ) : null}
-        {item.equipped ? (
+        <View style={styles.topBadgeRow}>
           <View
             style={[
-              styles.equippedDot,
-              { backgroundColor: accent },
+              styles.rarityPill,
+              {
+                borderColor: rarityMeta.color,
+                backgroundColor: `${rarityMeta.color}20`,
+              },
             ]}
-          />
-        ) : null}
+          >
+            <Text
+              allowFontScaling={false}
+              style={[styles.rarityPillText, { color: rarityMeta.color }]}
+            >
+              {language === 'ru' ? rarityMeta.labelRu : rarityMeta.labelEn}
+            </Text>
+          </View>
+          <View style={styles.topBadgeRight}>
+            {show3DBadge ? (
+              <View style={styles.badge3D}>
+                <Text allowFontScaling={false} style={styles.badge3DText}>
+                  3D
+                </Text>
+              </View>
+            ) : null}
+            {item.equipped ? (
+              <View
+                style={[
+                  styles.equippedDot,
+                  { backgroundColor: accent },
+                ]}
+              />
+            ) : null}
+          </View>
+        </View>
 
         {/* Centered Preview */}
         <View style={styles.previewWrap}>
@@ -385,17 +474,38 @@ const makeStyles = (c: PaletteColors) => ({
     position: 'relative' as const,
     minHeight: 204,
   },
-  badge3D: {
-    position: 'absolute' as const,
-    top: 8,
-    left: 8,
-    backgroundColor: c.primarySoft,
-    borderColor: c.neonLime,
+  topBadgeRow: {
+    width: '100%' as const,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    minHeight: 18,
+    gap: 4,
+  },
+  topBadgeRight: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
+  },
+  rarityPill: {
     borderWidth: 1,
     borderRadius: radius.full,
     paddingHorizontal: 7,
     paddingVertical: 2,
-    zIndex: 2,
+  },
+  rarityPillText: {
+    fontSize: 9,
+    fontWeight: '900' as const,
+    letterSpacing: 0.3,
+    textTransform: 'uppercase' as const,
+  },
+  badge3D: {
+    backgroundColor: c.primarySoft,
+    borderColor: c.neonLime,
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
   },
   badge3DText: {
     color: c.neonLime,
@@ -404,13 +514,9 @@ const makeStyles = (c: PaletteColors) => ({
     letterSpacing: 0.4,
   },
   equippedDot: {
-    position: 'absolute' as const,
-    top: 10,
-    right: 10,
-    width: 10,
-    height: 10,
+    width: 9,
+    height: 9,
     borderRadius: 5,
-    zIndex: 2,
   },
   previewWrap: {
     height: 70,

@@ -97,13 +97,21 @@ export default function MatchScreen() {
     try {
       const next = await getMatchState(id);
       setState(next);
+      if (next.status === 'lobby' && !navigatedResultRef.current) {
+        navigatedResultRef.current = true;
+        router.replace({ pathname: '/lobby/[id]', params: { id: next.id } });
+        return;
+      }
       if (next.status === 'completed' && !navigatedResultRef.current) {
         navigatedResultRef.current = true;
         router.replace({ pathname: '/result/[id]', params: { id: next.id } });
+        return;
       }
       if (next.status === 'cancelled' && !navigatedResultRef.current) {
         navigatedResultRef.current = true;
+        showToast(language === 'ru' ? 'Матч отменён' : 'Match cancelled', 'info');
         router.replace('/(tabs)');
+        return;
       }
     } catch (err) {
       showToast(getFriendlyError(err, language), 'error');

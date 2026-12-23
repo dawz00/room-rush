@@ -7,6 +7,8 @@ import { RatingChart } from '@/components/RatingChart';
 import {
   AdminBadge,
   Avatar,
+  AVATAR_BG_PRESETS,
+  AVATAR_SHAPES,
   Button,
   Card,
   CategoryArtwork,
@@ -15,13 +17,12 @@ import {
   ProgressBar,
   RankBadge,
   Screen,
+  useAvatarStyle,
   useToast,
 } from '@/components/ui';
-import { localizeItemName } from '@/i18n';
 import {
   getCategoryStats,
   getFriendlyError,
-  getItemStats,
   getMatchHistory,
   getPlayerProfile,
   getRatingHistory,
@@ -39,7 +40,6 @@ import {
 import type {
   Achievement,
   CategoryStat,
-  ItemStat,
   MatchHistoryRow,
   PlayerStats,
   RatingPoint,
@@ -62,12 +62,12 @@ export default function ProfileScreen() {
   const { showToast } = useToast();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
+  const { shape: avatarShape, bgColor: avatarBgColor, setShape: setAvatarShape, setBgColor: setAvatarBgColor } = useAvatarStyle();
   const [activeTab, setActiveTab] = useState<ProfileTab>('stats');
   const [stats, setStats] = useState<PlayerStats | null>(null);
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [history, setHistory] = useState<RatingPoint[]>([]);
   const [categories, setCategories] = useState<CategoryStat[]>([]);
-  const [items, setItems] = useState<ItemStat[]>([]);
   const [matches, setMatches] = useState<MatchHistoryRow[]>([]);
   const [ranksOpen, setRanksOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -83,17 +83,13 @@ export default function ProfileScreen() {
   }, [profile]);
 
   const handleSelectAvatar = async (avatarKey: string) => {
-    if (savingAvatar || avatarKey === profile?.avatar) {
-      setCustomizeOpen(false);
-      return;
-    }
+    if (savingAvatar || avatarKey === profile?.avatar) return;
     setSavingAvatar(avatarKey);
     try {
       await updateProfile({ avatar: avatarKey });
       playSound('success');
       triggerHaptic('light');
       await refreshProfile();
-      setCustomizeOpen(false);
     } catch (err) {
       showToast(getFriendlyError(err, language), 'error');
     } finally {
@@ -104,12 +100,11 @@ export default function ProfileScreen() {
   const loadAll = useCallback(async () => {
     if (!supabaseReady || !user) return;
     try {
-      const [pp, rh, cs, it, mh] = await Promise.all([
+      const [pp, rh, cs, mh] = await Promise.all([
         getPlayerProfile(user.id).catch(() => null),
         getRatingHistory(user.id, 30).catch(() => []),
         getCategoryStats(user.id).catch(() => []),
-        getItemStats(user.id).catch(() => []),
-        getMatchHistory(user.id, 0, 10).catch(() => []),
+        getMatchHistory(user.id, 0, 15).catch(() => []),
       ]);
       if (pp) {
         setStats(pp.stats);
@@ -117,7 +112,6 @@ export default function ProfileScreen() {
       }
       setHistory(rh ?? []);
       setCategories(cs ?? []);
-      setItems(it ?? []);
       setMatches(mh ?? []);
     } catch {
       // keep existing state
@@ -162,9 +156,11 @@ export default function ProfileScreen() {
       <Card style={styles.heroCard}>
         <Avatar
           avatarKey={profile?.avatar}
-          size={78}
+          size={82}
           ringColor={divisionColors[divProg.tier]}
           frameCode={profile?.equipped_frame}
+          shape={avatarShape}
+          bgOverride={avatarBgColor}
         />
         <Text allowFontScaling style={styles.displayName}>
           {profile?.display_name ?? profile?.username ?? 'Player'}
@@ -348,6 +344,31 @@ export default function ProfileScreen() {
               {stats?.best_category ? t(`categories.${stats.best_category}`) : '—'}
             </Text>
           </Card>
+
+          {/* Category Mastery */}
+          {categories.length > 0 ? (
+            <Card style={styles.sectionCard}>
+              <Text allowFontScaling style={styles.sectionLabel}>
+                {t('profile.categoryMastery')}
+              </Text>
+              {categories.map((c) => (
+                <View key={c.category} style={styles.catRow}>
+                  <View style={styles.catTop}>
+                    <View style={styles.catNameWrap}>
+                      <CategoryArtwork category={c.category} size={24} />
+                      <Text allowFontScaling style={styles.catName}>
+                        {t(`categories.${c.category}`)}
+                      </Text>
+                    </View>
+                    <Text allowFontScaling style={styles.catPct}>
+                      {formatPercent(c.mastery)}
+                    </Text>
+                  </View>
+                  <ProgressBar value={c.mastery} color={colors.electricBlue} height={6} />
+                </View>
+              ))}
+            </Card>
+          ) : null}
         </View>
       ) : null}
 
@@ -389,7 +410,6 @@ export default function ProfileScreen() {
 
       {activeTab === 'history' ? (
         <View style={styles.tabBody}>
-          {/* Match History */}
           <Card style={styles.sectionCard}>
             <Text allowFontScaling style={styles.sectionLabel}>
               {t('profile.matchHistory')}
@@ -429,64 +449,6 @@ export default function ProfileScreen() {
               })
             )}
           </Card>
-
-          {/* Top Found Items */}
-          <Card style={styles.sectionCard}>
-            <Text allowFontScaling style={styles.sectionLabel}>
-              {t('profile.items')}
-            </Text>
-            {items.length === 0 ? (
-              <Text allowFontScaling style={styles.emptySmall}>
-                {t('profile.noItems')}
-              </Text>
-            ) : (
-              items.map((it) => (
-                <Pressable
-                  key={it.item_id}
-                  onPress={() => router.push({ pathname: '/item/[id]', params: { id: it.item_id } })}
-                  style={styles.listRow}
-                >
-                  <Text style={styles.rowEmoji}>{it.icon}</Text>
-                  <View style={styles.flex}>
-                    <Text allowFontScaling style={styles.rowTitle}>
-                      {localizeItemName(it, language)}
-                    </Text>
-                    <Text allowFontScaling style={styles.rowSub}>
-                      {t('itemStat.foundTimes', { count: it.found_count })}
-                    </Text>
-                  </View>
-                  <Text allowFontScaling style={styles.rowVal}>
-                    {formatElapsedMs(it.best_find_ms)}
-                  </Text>
-                </Pressable>
-              ))
-            )}
-          </Card>
-
-          {/* Category Mastery */}
-          {categories.length > 0 ? (
-            <Card style={styles.sectionCard}>
-              <Text allowFontScaling style={styles.sectionLabel}>
-                {t('profile.categoryMastery')}
-              </Text>
-              {categories.map((c) => (
-                <View key={c.category} style={styles.catRow}>
-                  <View style={styles.catTop}>
-                    <View style={styles.catNameWrap}>
-                      <CategoryArtwork category={c.category} size={24} />
-                      <Text allowFontScaling style={styles.catName}>
-                        {t(`categories.${c.category}`)}
-                      </Text>
-                    </View>
-                    <Text allowFontScaling style={styles.catPct}>
-                      {formatPercent(c.mastery)}
-                    </Text>
-                  </View>
-                  <ProgressBar value={c.mastery} color={colors.electricBlue} height={6} />
-                </View>
-              ))}
-            </Card>
-          ) : null}
         </View>
       ) : null}
 
@@ -499,8 +461,22 @@ export default function ProfileScreen() {
       <ModalSheet
         visible={customizeOpen}
         onClose={() => setCustomizeOpen(false)}
-        title={language === 'ru' ? 'Выбор аватара' : 'Customize Avatar'}
+        title={language === 'ru' ? 'Настройка аватара' : 'Customize Avatar'}
       >
+        <View style={styles.customizePreview}>
+          <Avatar
+            avatarKey={profile?.avatar}
+            size={84}
+            ringColor={divisionColors[divProg.tier]}
+            frameCode={profile?.equipped_frame}
+            shape={avatarShape}
+            bgOverride={avatarBgColor}
+          />
+        </View>
+
+        <Text allowFontScaling style={styles.pickerLabel}>
+          {language === 'ru' ? 'Аватар' : 'Avatar'}
+        </Text>
         <View style={styles.avatarGrid}>
           {ownedAvatarDefs.map((a) => {
             const active = a.key === profile?.avatar;
@@ -511,11 +487,80 @@ export default function ProfileScreen() {
                 onPress={() => void handleSelectAvatar(a.key)}
                 style={[styles.avatarPickWrap, active && styles.avatarPickActive]}
               >
-                <Avatar avatarKey={a.key} size={56} ringColor={active ? colors.neonLime : undefined} />
+                <Avatar
+                  avatarKey={a.key}
+                  size={52}
+                  ringColor={active ? colors.neonLime : undefined}
+                  shape={avatarShape}
+                  bgOverride={avatarBgColor}
+                />
               </Pressable>
             );
           })}
         </View>
+
+        <Text allowFontScaling style={styles.pickerLabel}>
+          {language === 'ru' ? 'Форма рамки' : 'Frame Shape'}
+        </Text>
+        <View style={styles.shapeRow}>
+          {AVATAR_SHAPES.map((s) => {
+            const active = avatarShape === s.id;
+            return (
+              <Pressable
+                key={s.id}
+                onPress={() => {
+                  setAvatarShape(s.id);
+                  triggerHaptic('light');
+                }}
+                style={[styles.shapeBtn, active && styles.shapeBtnActive]}
+              >
+                <Text
+                  allowFontScaling={false}
+                  style={[styles.shapeBtnText, active && styles.shapeBtnTextActive]}
+                >
+                  {language === 'ru' ? s.labelRu : s.labelEn}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text allowFontScaling style={styles.pickerLabel}>
+          {language === 'ru' ? 'Фон аватара' : 'Avatar Background'}
+        </Text>
+        <View style={styles.bgSwatchesRow}>
+          <Pressable
+            onPress={() => {
+              setAvatarBgColor(null);
+              triggerHaptic('light');
+            }}
+            style={[
+              styles.bgSwatch,
+              styles.bgSwatchAuto,
+              avatarBgColor === null && styles.bgSwatchActive,
+            ]}
+          >
+            <Ionicons name="refresh" size={14} color={colors.textSecondary} />
+          </Pressable>
+          {AVATAR_BG_PRESETS.map((preset) => {
+            const active = avatarBgColor === preset.color;
+            return (
+              <Pressable
+                key={preset.id}
+                onPress={() => {
+                  setAvatarBgColor(preset.color);
+                  triggerHaptic('light');
+                }}
+                style={[
+                  styles.bgSwatch,
+                  { backgroundColor: preset.color },
+                  active && styles.bgSwatchActive,
+                ]}
+              />
+            );
+          })}
+        </View>
+
         <Button
           title={language === 'ru' ? 'Больше в Магазине' : 'More in Shop'}
           variant="primary"
@@ -646,6 +691,69 @@ const makeStyles = (c: PaletteColors) => ({
   },
   avatarPickActive: {
     transform: [{ scale: 1.06 }],
+  },
+  customizePreview: {
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingVertical: spacing.xs,
+  },
+  pickerLabel: {
+    color: c.textSecondary,
+    fontSize: 11,
+    fontWeight: '900' as const,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase' as const,
+    marginTop: spacing.xs,
+  },
+  shapeRow: {
+    flexDirection: 'row' as const,
+    gap: spacing.xs,
+  },
+  shapeBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: radius.sm,
+    backgroundColor: c.surface2,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  shapeBtnActive: {
+    backgroundColor: c.primarySoft,
+    borderColor: c.neonLime,
+  },
+  shapeBtnText: {
+    color: c.textSecondary,
+    fontSize: 12,
+    fontWeight: '800' as const,
+  },
+  shapeBtnTextActive: {
+    color: c.neonLime,
+  },
+  bgSwatchesRow: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: spacing.sm,
+    alignItems: 'center' as const,
+    paddingBottom: spacing.xs,
+  },
+  bgSwatch: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  bgSwatchAuto: {
+    backgroundColor: c.surface2,
+    borderColor: c.surfaceBorder,
+  },
+  bgSwatchActive: {
+    borderColor: c.neonLime,
+    transform: [{ scale: 1.1 }],
   },
   adminBtn: {
     marginTop: spacing.xs,

@@ -1,5 +1,12 @@
 export { AdminBadge } from './AdminBadge';
-export { Avatar, is3DAvatar } from './Avatar';
+export {
+  Avatar,
+  AVATAR_BG_PRESETS,
+  AVATAR_SHAPES,
+  is3DAvatar,
+  useAvatarStyle,
+  type AvatarShape,
+} from './Avatar';
 export { Button } from './Button';
 export { Card } from './Card';
 export { ALL_CATEGORIES, CategoryArtwork, getCategoryAccent } from './CategoryArtwork';

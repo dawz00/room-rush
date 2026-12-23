@@ -31,15 +31,6 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen
-        name="leaderboard"
-        options={{
-          title: t('tabs.leaderboard'),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="trophy" size={size} color={typeof color === 'string' ? color : colors.textMuted} />
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="shop"
         options={{
           title: t('tabs.shop'),
@@ -53,31 +44,37 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="leaderboard"
+        options={{
+          title: t('tabs.leaderboard'),
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="trophy" size={size} color={typeof color === 'string' ? color : colors.textMuted} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="index"
         options={{
-          title: t('tabs.home'),
-          tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: '900',
-            letterSpacing: 0.4,
-            marginTop: 2,
-          },
+          title: '',
+          tabBarLabel: () => null,
+          tabBarAccessibilityLabel: t('tabs.home'),
           tabBarIcon: ({ focused }) => (
             <View
               style={[
                 styles.homePill,
                 {
-                  backgroundColor: focused ? colors.neonLime : colors.primarySoft,
-                  borderColor: focused ? colors.neonLimeDark : colors.neonLime,
+                  backgroundColor: colors.neonLime,
+                  borderColor: colors.neonLimeDark,
                   shadowColor: colors.neonLime,
-                  shadowOpacity: focused ? 0.38 : 0.14,
+                  shadowOpacity: focused ? 0.5 : 0.25,
+                  transform: [{ scale: focused ? 1.04 : 1 }],
                 },
               ]}
             >
               <Ionicons
                 name="flash"
-                size={24}
-                color={focused ? colors.inkOnLime : colors.neonLime}
+                size={26}
+                color={colors.inkOnLime}
               />
             </View>
           ),
@@ -107,16 +104,16 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   homePill: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     borderWidth: 2,
     borderBottomWidth: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -18,
+    marginTop: Platform.OS === 'ios' ? -10 : -14,
     shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 8,
-    elevation: 6,
+    shadowRadius: 10,
+    elevation: 7,
   },
 });
