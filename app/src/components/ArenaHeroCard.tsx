@@ -1,0 +1,384 @@
+import { Ionicons } from '@expo/vector-icons';
+import React from 'react';
+import { Pressable, Text, View } from 'react-native';
+import Svg, { Circle, Defs, Line, LinearGradient, Polygon, Rect, Stop } from 'react-native-svg';
+import { ProgressBar } from '@/components/ui';
+import { DIVISIONS, getDivisionProgress } from '@/lib/gameRules';
+import type { Language, RankTier } from '@/lib/types';
+import { radius, spacing, useThemedStyles, type PaletteColors } from '@/theme';
+
+export interface ArenaTheme {
+  tier: RankTier;
+  arenaNum: number;
+  icon: string;
+  nameRu: string;
+  nameEn: string;
+  accent: string;
+  accentSoft: string;
+  bgStart: string;
+  bgEnd: string;
+  pattern: 'grid' | 'diag' | 'diamond' | 'arcs' | 'chevron' | 'rays';
+}
+
+export const ARENA_THEMES: Record<RankTier, ArenaTheme> = {
+  rookie: {
+    tier: 'rookie',
+    arenaNum: 1,
+    icon: '🧢',
+    nameRu: 'Прихожая',
+    nameEn: 'Entryway',
+    accent: '#8FA3B8',
+    accentSoft: 'rgba(143,163,184,0.16)',
+    bgStart: '#1E2936',
+    bgEnd: '#131B24',
+    pattern: 'grid',
+  },
+  bronze: {
+    tier: 'bronze',
+    arenaNum: 2,
+    icon: '🥉',
+    nameRu: 'Кухня',
+    nameEn: 'Kitchen Floor',
+    accent: '#E09A5C',
+    accentSoft: 'rgba(224,154,92,0.18)',
+    bgStart: '#2D2118',
+    bgEnd: '#1B1410',
+    pattern: 'grid',
+  },
+  silver: {
+    tier: 'silver',
+    arenaNum: 3,
+    icon: '🥈',
+    nameRu: 'Гостиная',
+    nameEn: 'Living Room',
+    accent: '#C4D4E6',
+    accentSoft: 'rgba(196,212,230,0.18)',
+    bgStart: '#222D3A',
+    bgEnd: '#151C25',
+    pattern: 'diag',
+  },
+  gold: {
+    tier: 'gold',
+    arenaNum: 4,
+    icon: '🥇',
+    nameRu: 'Чердак',
+    nameEn: 'Attic Rush',
+    accent: '#F5C451',
+    accentSoft: 'rgba(245,196,81,0.20)',
+    bgStart: '#302711',
+    bgEnd: '#1B160B',
+    pattern: 'diamond',
+  },
+  platinum: {
+    tier: 'platinum',
+    arenaNum: 5,
+    icon: '💎',
+    nameRu: 'Неон-холл',
+    nameEn: 'Neon Hallway',
+    accent: '#4BE1EC',
+    accentSoft: 'rgba(75,225,236,0.18)',
+    bgStart: '#112B30',
+    bgEnd: '#0D1C20',
+    pattern: 'arcs',
+  },
+  diamond: {
+    tier: 'diamond',
+    arenaNum: 6,
+    icon: '💠',
+    nameRu: 'Студия',
+    nameEn: 'Vault Studio',
+    accent: '#7B93FF',
+    accentSoft: 'rgba(123,147,255,0.22)',
+    bgStart: '#1B203B',
+    bgEnd: '#101325',
+    pattern: 'chevron',
+  },
+  master: {
+    tier: 'master',
+    arenaNum: 7,
+    icon: '👑',
+    nameRu: 'Пентхаус',
+    nameEn: 'Grand Penthouse',
+    accent: '#FF9F43',
+    accentSoft: 'rgba(255,159,67,0.22)',
+    bgStart: '#331C23',
+    bgEnd: '#190E14',
+    pattern: 'rays',
+  },
+};
+
+export const ARENA_ORDER: RankTier[] = [
+  'rookie',
+  'bronze',
+  'silver',
+  'gold',
+  'platinum',
+  'diamond',
+  'master',
+];
+
+function ArenaBackdrop({ arena }: { arena: ArenaTheme }) {
+  const stroke = arena.accent;
+  return (
+    <Svg
+      width="100%"
+      height="100%"
+      viewBox="0 0 360 120"
+      preserveAspectRatio="xMidYMid slice"
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+    >
+      <Defs>
+        <LinearGradient id={`arena-bg-${arena.tier}`} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={arena.bgStart} stopOpacity="1" />
+          <Stop offset="1" stopColor={arena.bgEnd} stopOpacity="1" />
+        </LinearGradient>
+      </Defs>
+      <Rect x="0" y="0" width="360" height="120" fill={`url(#arena-bg-${arena.tier})`} />
+
+      {arena.pattern === 'grid' ? (
+        <>
+          {[60, 120, 180, 240, 300].map((x) => (
+            <Line key={x} x1={x} y1={0} x2={x} y2={120} stroke={stroke} strokeOpacity="0.10" strokeWidth="1" />
+          ))}
+          {[40, 80].map((y) => (
+            <Line key={y} x1={0} y1={y} x2={360} y2={y} stroke={stroke} strokeOpacity="0.10" strokeWidth="1" />
+          ))}
+        </>
+      ) : null}
+
+      {arena.pattern === 'diag' ? (
+        <>
+          {[-40, 20, 80, 140, 200, 260, 320].map((x) => (
+            <Line key={x} x1={x} y1={120} x2={x + 90} y2={0} stroke={stroke} strokeOpacity="0.11" strokeWidth="1.5" />
+          ))}
+        </>
+      ) : null}
+
+      {arena.pattern === 'diamond' ? (
+        <>
+          <Polygon points="180,8 232,60 180,112 128,60" fill="none" stroke={stroke} strokeOpacity="0.16" strokeWidth="1.5" />
+          <Polygon points="180,22 214,60 180,98 146,60" fill={stroke} fillOpacity="0.06" stroke={stroke} strokeOpacity="0.12" strokeWidth="1" />
+        </>
+      ) : null}
+
+      {arena.pattern === 'arcs' ? (
+        <>
+          <Circle cx="305" cy="60" r="34" fill="none" stroke={stroke} strokeOpacity="0.16" strokeWidth="1.5" />
+          <Circle cx="305" cy="60" r="58" fill="none" stroke={stroke} strokeOpacity="0.10" strokeWidth="1.5" />
+          <Circle cx="305" cy="60" r="84" fill="none" stroke={stroke} strokeOpacity="0.06" strokeWidth="1.5" />
+        </>
+      ) : null}
+
+      {arena.pattern === 'chevron' ? (
+        <>
+          {[0, 44, 88].map((dx) => (
+            <Polygon
+              key={dx}
+              points={`${220 + dx},0 ${252 + dx},60 ${220 + dx},120 ${236 + dx},120 ${268 + dx},60 ${236 + dx},0`}
+              fill={stroke}
+              fillOpacity="0.08"
+            />
+          ))}
+        </>
+      ) : null}
+
+      {arena.pattern === 'rays' ? (
+        <>
+          {[0, 60, 120, 180, 240, 300, 360].map((x) => (
+            <Line key={x} x1={180} y1={120} x2={x} y2={0} stroke={stroke} strokeOpacity="0.11" strokeWidth="1.5" />
+          ))}
+        </>
+      ) : null}
+
+      {/* Soft spotlight orb on the right */}
+      <Circle cx="300" cy="58" r="46" fill={stroke} fillOpacity="0.10" />
+    </Svg>
+  );
+}
+
+interface ArenaHeroCardProps {
+  rating: number;
+  language: Language;
+  previewTier?: RankTier | null;
+  showAdminSwitcher?: boolean;
+  onStepPreview?: (delta: -1 | 1) => void;
+  onPress: () => void;
+}
+
+export const ArenaHeroCard = React.memo(function ArenaHeroCard({
+  rating,
+  language,
+  previewTier,
+  showAdminSwitcher = false,
+  onStepPreview,
+  onPress,
+}: ArenaHeroCardProps) {
+  const styles = useThemedStyles(makeStyles);
+  const prog = getDivisionProgress(rating);
+  const activeTier = previewTier ?? prog.tier;
+  const arena = ARENA_THEMES[activeTier] ?? ARENA_THEMES.bronze;
+  const isRu = language === 'ru';
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.wrap,
+        { borderColor: arena.accent },
+        pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
+      ]}
+    >
+      <ArenaBackdrop arena={arena} />
+
+      <View style={styles.content}>
+        <View style={[styles.emblem, { borderColor: arena.accent, backgroundColor: arena.accentSoft }]}>
+          <Text style={styles.emblemEmoji}>{arena.icon}</Text>
+        </View>
+
+        <View style={styles.textCol}>
+          <View style={styles.kickerRow}>
+            <Text allowFontScaling={false} style={[styles.kicker, { color: arena.accent }]}>
+              {isRu ? `АРЕНА ${arena.arenaNum}` : `ARENA ${arena.arenaNum}`}
+              {previewTier ? (isRu ? ' · ПРЕВЬЮ' : ' · PREVIEW') : ''}
+            </Text>
+            <Text allowFontScaling={false} style={styles.ratingText}>
+              {rating} MMR
+            </Text>
+          </View>
+
+          <Text allowFontScaling numberOfLines={1} style={styles.title}>
+            {isRu ? arena.nameRu : arena.nameEn}
+          </Text>
+
+          <View style={styles.progRow}>
+            <View style={{ flex: 1 }}>
+              <ProgressBar value={prog.progress} color={arena.accent} height={6} />
+            </View>
+            {(() => {
+              const nextDiv = prog.nextTier
+                ? DIVISIONS.find((d) => d.tier === prog.nextTier)
+                : null;
+              if (!nextDiv) {
+                return (
+                  <Text allowFontScaling={false} style={[styles.nextText, { color: arena.accent }]}>
+                    MAX
+                  </Text>
+                );
+              }
+              const remaining = Math.max(0, nextDiv.minRating - rating);
+              return (
+                <Text allowFontScaling={false} style={styles.nextText}>
+                  +{remaining} →
+                </Text>
+              );
+            })()}
+          </View>
+        </View>
+
+        {showAdminSwitcher && onStepPreview ? (
+          <View style={styles.adminArrows}>
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation();
+                onStepPreview(-1);
+              }}
+              hitSlop={8}
+              style={[styles.arrowBtn, { borderColor: arena.accent }]}
+            >
+              <Ionicons name="chevron-back" size={14} color={arena.accent} />
+            </Pressable>
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation();
+                onStepPreview(1);
+              }}
+              hitSlop={8}
+              style={[styles.arrowBtn, { borderColor: arena.accent }]}
+            >
+              <Ionicons name="chevron-forward" size={14} color={arena.accent} />
+            </Pressable>
+          </View>
+        ) : (
+          <Ionicons name="chevron-forward" size={18} color={arena.accent} />
+        )}
+      </View>
+    </Pressable>
+  );
+});
+
+const makeStyles = (c: PaletteColors) => ({
+  wrap: {
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderBottomWidth: 3.5,
+    overflow: 'hidden' as const,
+    position: 'relative' as const,
+  },
+  content: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.sm,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+  },
+  emblem: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  emblemEmoji: {
+    fontSize: 25,
+  },
+  textCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  kickerRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+  },
+  kicker: {
+    fontSize: 10,
+    fontWeight: '900' as const,
+    letterSpacing: 1.2,
+  },
+  ratingText: {
+    color: c.textSecondary,
+    fontSize: 11,
+    fontWeight: '800' as const,
+  },
+  title: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '900' as const,
+  },
+  progRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 8,
+    marginTop: 2,
+  },
+  nextText: {
+    color: c.textMuted,
+    fontSize: 10,
+    fontWeight: '800' as const,
+  },
+  adminArrows: {
+    flexDirection: 'row' as const,
+    gap: 4,
+  },
+  arrowBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    backgroundColor: 'rgba(0,0,0,0.28)',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+});

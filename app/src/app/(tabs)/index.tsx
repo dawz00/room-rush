@@ -3,9 +3,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { ARENA_ORDER, ARENA_THEMES, ArenaHeroCard } from '@/components/ArenaHeroCard';
 import { HOW_TO_PLAY_KEY, HowToPlayModal } from '@/components/HowToPlayModal';
 import { InstallAppBanner, InstallGuideModal } from '@/components/InstallAppBanner';
 import { ModePickerModal } from '@/components/ModePickerModal';
+import { RanksModal } from '@/components/RanksModal';
 import { ThemePickerModal } from '@/components/ThemePickerModal';
 import {
   AdminBadge,
@@ -31,8 +33,9 @@ import {
   respondInvite,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
+import { getDivisionProgress } from '@/lib/gameRules';
 import { useUserRealtime } from '@/lib/realtime';
-import type { Category, Invite, MatchHistoryRow, Mode } from '@/lib/types';
+import type { Category, Invite, MatchHistoryRow, Mode, RankTier } from '@/lib/types';
 import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function HomeScreen() {
@@ -54,6 +57,8 @@ export default function HomeScreen() {
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [playModeOpen, setPlayModeOpen] = useState(false);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [ranksOpen, setRanksOpen] = useState(false);
+  const [previewTier, setPreviewTier] = useState<RankTier | null>(null);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [friendsModalOpen, setFriendsModalOpen] = useState(false);
@@ -359,6 +364,29 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
+      {/* Clash Royale-style Rank Arena Stage */}
+      {(() => {
+        const curRating = profile?.rating ?? 1000;
+        const curTier = getDivisionProgress(curRating).tier;
+        const displayTier = showAdminUI && previewTier ? previewTier : curTier;
+        const handleStepPreview = (delta: -1 | 1) => {
+          const idx = ARENA_ORDER.indexOf(displayTier);
+          const nextIdx = (idx + delta + ARENA_ORDER.length) % ARENA_ORDER.length;
+          const nextTier = ARENA_ORDER[nextIdx];
+          setPreviewTier(nextTier === curTier ? null : nextTier);
+        };
+        return (
+          <ArenaHeroCard
+            rating={curRating}
+            language={language}
+            previewTier={showAdminUI ? previewTier : null}
+            showAdminSwitcher={showAdminUI}
+            onStepPreview={handleStepPreview}
+            onPress={() => setRanksOpen(true)}
+          />
+        );
+      })()}
+
       {/* Upper-Middle Cards: Daily Rush & Play with Friends */}
       <View style={styles.upperCards}>
         <Pressable
@@ -439,49 +467,64 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {/* Lower-Middle Thumb Zone: Mode chips + PLAY NOW + Categories */}
+      {/* Lower-Middle Thumb Zone: Mode chips + Arena-contoured PLAY NOW + Categories */}
       <View style={styles.thumbZone}>
-        <Text allowFontScaling style={styles.heroKicker}>
-          {APP_NAME}
-        </Text>
-        <View style={styles.modeBadgesRow}>
-          {(['1v1', '2v2', 'ffa3', 'ffa4'] as Mode[]).map((m) => {
-            const active = m === selectedMode;
-            return (
-              <Pressable
-                key={m}
-                onPress={() => {
-                  setSelectedMode(m);
-                  setLobbyMode(m);
-                }}
-                style={({ pressed }) => [
-                  styles.modeChip,
-                  active && styles.modeChipPrimary,
-                  pressed && styles.pressed,
-                ]}
-              >
-                {active ? (
-                  <Ionicons name="checkmark" size={12} color={colors.inkOnLime} />
-                ) : null}
-                <Text
-                  allowFontScaling={false}
-                  style={[styles.modeChipText, active && styles.modeChipTextPrimary]}
-                >
-                  {t(`modes.${m}Short`)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        {(() => {
+          const curTier = getDivisionProgress(profile?.rating ?? 1000).tier;
+          const displayTier = showAdminUI && previewTier ? previewTier : curTier;
+          const activeArena = ARENA_THEMES[displayTier] ?? ARENA_THEMES.bronze;
+          return (
+            <>
+              <Text allowFontScaling style={[styles.heroKicker, { color: activeArena.accent }]}>
+                {APP_NAME} · {activeArena.icon}{' '}
+                {(language === 'ru' ? activeArena.nameRu : activeArena.nameEn).toUpperCase()}
+              </Text>
+              <View style={styles.modeBadgesRow}>
+                {(['1v1', '2v2', 'ffa3', 'ffa4'] as Mode[]).map((m) => {
+                  const active = m === selectedMode;
+                  return (
+                    <Pressable
+                      key={m}
+                      onPress={() => {
+                        setSelectedMode(m);
+                        setLobbyMode(m);
+                      }}
+                      style={({ pressed }) => [
+                        styles.modeChip,
+                        active && styles.modeChipPrimary,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      {active ? (
+                        <Ionicons name="checkmark" size={12} color={colors.inkOnLime} />
+                      ) : null}
+                      <Text
+                        allowFontScaling={false}
+                        style={[styles.modeChipText, active && styles.modeChipTextPrimary]}
+                      >
+                        {t(`modes.${m}Short`)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-        <Button
-          title={t('home.playNow')}
-          subtitle={`${t('home.playNowSub')} · ${t(`modes.${selectedMode}Short`)}`}
-          size="xl"
-          onPress={() => handleStartMatchmaking(selectedMode)}
-          leftIcon={<Ionicons name="flash" size={28} color={colors.inkOnLime} />}
-          style={styles.playBtn}
-        />
+              <Button
+                title={t('home.playNow')}
+                subtitle={`${t('home.playNowSub')} · ${t(`modes.${selectedMode}Short`)}`}
+                size="xl"
+                onPress={() => handleStartMatchmaking(selectedMode)}
+                leftIcon={<Ionicons name="flash" size={28} color={colors.inkOnLime} />}
+                style={{
+                  ...styles.playBtn,
+                  borderWidth: 2,
+                  borderBottomWidth: 5,
+                  borderColor: activeArena.accent,
+                }}
+              />
+            </>
+          );
+        })()}
 
         <View style={styles.catToggleWrap}>
           <Pressable
@@ -731,6 +774,12 @@ export default function HomeScreen() {
       <InstallGuideModal
         visible={installGuideOpen}
         onClose={() => setInstallGuideOpen(false)}
+      />
+
+      <RanksModal
+        visible={ranksOpen}
+        onClose={() => setRanksOpen(false)}
+        rating={profile?.rating ?? 1000}
       />
     </Screen>
   );
