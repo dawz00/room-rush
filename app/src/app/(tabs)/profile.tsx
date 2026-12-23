@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { RanksModal } from '@/components/RanksModal';
 import { RatingChart } from '@/components/RatingChart';
 import {
@@ -12,7 +12,6 @@ import {
   Button,
   Card,
   CategoryArtwork,
-  HAT_MAP,
   ModalSheet,
   PET_MAP,
   PET_TINT_PRESETS,
@@ -88,6 +87,7 @@ export default function ProfileScreen() {
   const [savingAvatar, setSavingAvatar] = useState<string | null>(null);
   const [savingPetTint, setSavingPetTint] = useState(false);
   const [shopItems, setShopItems] = useState<CosmeticItem[]>(() => getCached<CosmeticItem[]>('shop:items') ?? []);
+  const [wardrobeTab, setWardrobeTab] = useState<'avatar' | 'hand' | 'pet' | 'hat' | 'frame' | 'title'>('avatar');
 
   const handleEquipSlot = async (code: string, slot: 'frame' | 'title' | 'pet' | 'hat' | 'hand') => {
     if (savingPetTint) return;
@@ -654,7 +654,7 @@ export default function ProfileScreen() {
       <ModalSheet
         visible={customizeOpen}
         onClose={() => setCustomizeOpen(false)}
-        title={language === 'ru' ? 'Настройка аватара' : 'Customize Avatar'}
+        title={language === 'ru' ? 'Гардероб' : 'Wardrobe'}
       >
         <View style={styles.customizePreview}>
           <Avatar
@@ -669,163 +669,133 @@ export default function ProfileScreen() {
             shape={avatarShape}
             bgOverride={avatarBgColor}
           />
-          {profile?.equipped_hat && HAT_MAP[profile.equipped_hat] ? (
-            <Pressable
-              disabled={savingPetTint}
-              onPress={() => {
-                setSavingPetTint(true);
-                void equipCosmetic('', 'hat')
-                  .then(() => {
-                    triggerHaptic('light');
-                    return refreshProfile();
-                  })
-                  .catch((err) => showToast(getFriendlyError(err, language), 'error'))
-                  .finally(() => setSavingPetTint(false));
-              }}
-              style={{
-                marginTop: 8,
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                borderRadius: radius.full,
-                backgroundColor: colors.surface2,
-                borderWidth: 1,
-                borderColor: colors.surfaceBorder,
-              }}
-            >
-              <Text allowFontScaling={false} style={{ color: colors.textSecondary, fontSize: 11, fontWeight: '800' }}>
-                {HAT_MAP[profile.equipped_hat].emoji}{' '}
-                {language === 'ru'
-                  ? `Снять: ${HAT_MAP[profile.equipped_hat].nameRu}`
-                  : `Remove: ${HAT_MAP[profile.equipped_hat].nameEn}`}
-              </Text>
-            </Pressable>
-          ) : null}
         </View>
 
-        <Text allowFontScaling style={styles.pickerLabel}>
-          {language === 'ru' ? 'Аватар' : 'Avatar'}
-        </Text>
-        <View style={styles.avatarGrid}>
-          {ownedAvatarDefs.map((a) => {
-            const active = a.key === profile?.avatar;
+        {/* Wardrobe Category Tabs */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6, paddingVertical: 4 }}
+        >
+          {(
+            [
+              { id: 'avatar' as const, label: language === 'ru' ? 'Аватар' : 'Avatar', icon: '😎' },
+              { id: 'hand' as const, label: language === 'ru' ? 'В руку' : 'Weapon', icon: '⚔️' },
+              { id: 'pet' as const, label: language === 'ru' ? 'Питомец' : 'Pet', icon: '🐕' },
+              { id: 'hat' as const, label: language === 'ru' ? 'Шапка' : 'Hat', icon: '🧢' },
+              { id: 'frame' as const, label: language === 'ru' ? 'Рамка' : 'Frame', icon: '✨' },
+              { id: 'title' as const, label: language === 'ru' ? 'Звание' : 'Title', icon: '🏷️' },
+            ]
+          ).map((wt) => {
+            const active = wardrobeTab === wt.id;
             return (
               <Pressable
-                key={a.key}
-                disabled={savingAvatar !== null}
-                onPress={() => void handleSelectAvatar(a.key)}
-                style={[styles.avatarPickWrap, active && styles.avatarPickActive]}
-              >
-                <Avatar
-                  avatarKey={a.key}
-                  size={52}
-                  ringColor={active ? colors.neonLime : undefined}
-                  shape={avatarShape}
-                  bgOverride={avatarBgColor}
-                />
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Text allowFontScaling style={styles.pickerLabel}>
-          {language === 'ru' ? 'Форма рамки' : 'Frame Shape'}
-        </Text>
-        <View style={styles.shapeRow}>
-          {AVATAR_SHAPES.map((s) => {
-            const active = avatarShape === s.id;
-            return (
-              <Pressable
-                key={s.id}
-                onPress={() => {
-                  setAvatarShape(s.id);
-                  triggerHaptic('light');
+                key={wt.id}
+                onPress={() => setWardrobeTab(wt.id)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: active ? colors.neonLime : colors.surfaceBorder,
+                  backgroundColor: active ? colors.neonLime : colors.surface2,
                 }}
-                style={[styles.shapeBtn, active && styles.shapeBtnActive]}
               >
+                <Text style={{ fontSize: 12 }}>{wt.icon}</Text>
                 <Text
                   allowFontScaling={false}
-                  style={[styles.shapeBtnText, active && styles.shapeBtnTextActive]}
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '900',
+                    color: active ? colors.inkOnLime : colors.textSecondary,
+                  }}
                 >
-                  {language === 'ru' ? s.labelRu : s.labelEn}
+                  {wt.label}
                 </Text>
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
-        <Text allowFontScaling style={styles.pickerLabel}>
-          {language === 'ru' ? 'Фон аватара' : 'Avatar Background'}
-        </Text>
-        <View style={styles.bgSwatchesRow}>
-          <Pressable
-            onPress={() => {
-              setAvatarBgColor(null);
-              triggerHaptic('light');
-            }}
-            style={[
-              styles.bgSwatch,
-              styles.bgSwatchAuto,
-              avatarBgColor === null && styles.bgSwatchActive,
-            ]}
-          >
-            <Ionicons name="refresh" size={14} color={colors.textSecondary} />
-          </Pressable>
-          {AVATAR_BG_PRESETS.map((preset) => {
-            const active = avatarBgColor === preset.color;
-            return (
-              <Pressable
-                key={preset.id}
-                onPress={() => {
-                  setAvatarBgColor(preset.color);
-                  triggerHaptic('light');
-                }}
-                style={[
-                  styles.bgSwatch,
-                  { backgroundColor: preset.color },
-                  active && styles.bgSwatchActive,
-                ]}
-              />
-            );
-          })}
-        </View>
-
-        {profile?.equipped_pet && PET_MAP[profile.equipped_pet] ? (
+        {wardrobeTab === 'avatar' ? (
           <>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text allowFontScaling style={styles.pickerLabel}>
-                {language === 'ru'
-                  ? `Аура питомца (${PET_MAP[profile.equipped_pet].emoji} ${PET_MAP[profile.equipped_pet].nameRu})`
-                  : `Pet Aura (${PET_MAP[profile.equipped_pet].emoji} ${PET_MAP[profile.equipped_pet].nameEn})`}
-              </Text>
-              <Pressable
-                disabled={savingPetTint}
-                onPress={() => void handleRemovePet()}
-                hitSlop={8}
-              >
-                <Text allowFontScaling={false} style={{ color: colors.error, fontSize: 12, fontWeight: '800' }}>
-                  {language === 'ru' ? 'Убрать' : 'Remove'}
-                </Text>
-              </Pressable>
+            <View style={styles.avatarGrid}>
+              {ownedAvatarDefs.map((a) => {
+                const active = a.key === profile?.avatar;
+                return (
+                  <Pressable
+                    key={a.key}
+                    disabled={savingAvatar !== null}
+                    onPress={() => void handleSelectAvatar(a.key)}
+                    style={[styles.avatarPickWrap, active && styles.avatarPickActive]}
+                  >
+                    <Avatar
+                      avatarKey={a.key}
+                      size={52}
+                      ringColor={active ? colors.neonLime : undefined}
+                      shape={avatarShape}
+                      bgOverride={avatarBgColor}
+                    />
+                  </Pressable>
+                );
+              })}
             </View>
+
+            <Text allowFontScaling style={styles.pickerLabel}>
+              {language === 'ru' ? 'Форма рамки' : 'Frame Shape'}
+            </Text>
+            <View style={styles.shapeRow}>
+              {AVATAR_SHAPES.map((s) => {
+                const active = avatarShape === s.id;
+                return (
+                  <Pressable
+                    key={s.id}
+                    onPress={() => {
+                      setAvatarShape(s.id);
+                      triggerHaptic('light');
+                    }}
+                    style={[styles.shapeBtn, active && styles.shapeBtnActive]}
+                  >
+                    <Text
+                      allowFontScaling={false}
+                      style={[styles.shapeBtnText, active && styles.shapeBtnTextActive]}
+                    >
+                      {language === 'ru' ? s.labelRu : s.labelEn}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text allowFontScaling style={styles.pickerLabel}>
+              {language === 'ru' ? 'Фон аватара' : 'Avatar Background'}
+            </Text>
             <View style={styles.bgSwatchesRow}>
               <Pressable
-                disabled={savingPetTint}
-                onPress={() => void handleSetPetTint(null)}
+                onPress={() => {
+                  setAvatarBgColor(null);
+                  triggerHaptic('light');
+                }}
                 style={[
                   styles.bgSwatch,
                   styles.bgSwatchAuto,
-                  !profile.equipped_pet_tint && styles.bgSwatchActive,
+                  avatarBgColor === null && styles.bgSwatchActive,
                 ]}
               >
                 <Ionicons name="refresh" size={14} color={colors.textSecondary} />
               </Pressable>
-              {PET_TINT_PRESETS.map((preset) => {
-                const active = profile.equipped_pet_tint === preset.color;
+              {AVATAR_BG_PRESETS.map((preset) => {
+                const active = avatarBgColor === preset.color;
                 return (
                   <Pressable
                     key={preset.id}
-                    disabled={savingPetTint}
-                    onPress={() => void handleSetPetTint(preset.color)}
+                    onPress={() => {
+                      setAvatarBgColor(preset.color);
+                      triggerHaptic('light');
+                    }}
                     style={[
                       styles.bgSwatch,
                       { backgroundColor: preset.color },
@@ -836,112 +806,156 @@ export default function ProfileScreen() {
               })}
             </View>
           </>
-        ) : null}
+        ) : (
+          (() => {
+            const slot = wardrobeTab;
+            const owned = shopItems.filter((it) => it.slot === slot && it.owned);
+            const equippedCode =
+              slot === 'frame'
+                ? profile?.equipped_frame ?? ''
+                : slot === 'hat'
+                  ? profile?.equipped_hat ?? ''
+                  : slot === 'hand'
+                    ? profile?.equipped_hand ?? ''
+                    : slot === 'pet'
+                      ? profile?.equipped_pet ?? ''
+                      : profile?.equipped_title ?? '';
 
-        {(
-          [
-            {
-              slot: 'frame' as const,
-              labelRu: 'Купленные рамки',
-              labelEn: 'Owned Frames',
-              equippedCode: profile?.equipped_frame ?? '',
-            },
-            {
-              slot: 'hat' as const,
-              labelRu: 'Купленные шапки',
-              labelEn: 'Owned Hats',
-              equippedCode: profile?.equipped_hat ?? '',
-            },
-            {
-              slot: 'hand' as const,
-              labelRu: 'Оружие / В руку',
-              labelEn: 'Owned Side Items',
-              equippedCode: profile?.equipped_hand ?? '',
-            },
-            {
-              slot: 'pet' as const,
-              labelRu: 'Купленные питомцы',
-              labelEn: 'Owned Pets',
-              equippedCode: profile?.equipped_pet ?? '',
-            },
-            {
-              slot: 'title' as const,
-              labelRu: 'Купленные звания',
-              labelEn: 'Owned Titles',
-              equippedCode: profile?.equipped_title ?? '',
-            },
-          ] as const
-        ).map((group) => {
-          const owned = shopItems.filter((it) => it.slot === group.slot && it.owned);
-          if (owned.length === 0) return null;
-          return (
-            <View key={group.slot} style={{ gap: 6 }}>
-              <Text allowFontScaling style={styles.pickerLabel}>
-                {language === 'ru' ? group.labelRu : group.labelEn}
-              </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                <Pressable
-                  disabled={savingPetTint}
-                  onPress={() => void handleEquipSlot('', group.slot)}
-                  style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
-                    borderRadius: radius.full,
-                    borderWidth: 1,
-                    borderColor: !group.equippedCode ? colors.neonLime : colors.surfaceBorder,
-                    backgroundColor: !group.equippedCode ? colors.primarySoft : colors.surface2,
-                  }}
-                >
-                  <Text
-                    allowFontScaling={false}
+            return (
+              <View style={{ gap: spacing.sm }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {/* Clear / None Tile */}
+                  <Pressable
+                    disabled={savingPetTint}
+                    onPress={() => void handleEquipSlot('', slot)}
                     style={{
-                      fontSize: 11,
-                      fontWeight: '800',
-                      color: !group.equippedCode ? colors.neonLime : colors.textSecondary,
+                      width: '31%',
+                      minHeight: 78,
+                      borderRadius: radius.md,
+                      borderWidth: !equippedCode ? 2 : 1,
+                      borderColor: !equippedCode ? colors.neonLime : colors.surfaceBorder,
+                      backgroundColor: !equippedCode ? colors.primarySoft : colors.surface2,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: 6,
+                      gap: 4,
                     }}
                   >
-                    {language === 'ru' ? 'Нет' : 'None'}
-                  </Text>
-                </Pressable>
-                {owned.map((it) => {
-                  const active = group.equippedCode === it.code;
-                  const itemLabel = language === 'ru' ? it.name_ru : it.name_en;
-                  return (
-                    <Pressable
-                      key={it.code}
-                      disabled={savingPetTint}
-                      onPress={() => void handleEquipSlot(active ? '' : it.code, group.slot)}
+                    <Ionicons
+                      name="close-circle-outline"
+                      size={24}
+                      color={!equippedCode ? colors.neonLime : colors.textMuted}
+                    />
+                    <Text
+                      allowFontScaling={false}
                       style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 4,
-                        paddingHorizontal: 10,
-                        paddingVertical: 6,
-                        borderRadius: radius.full,
-                        borderWidth: 1,
-                        borderColor: active ? colors.neonLime : colors.surfaceBorder,
-                        backgroundColor: active ? colors.primarySoft : colors.surface2,
+                        fontSize: 11,
+                        fontWeight: '800',
+                        color: !equippedCode ? colors.neonLime : colors.textSecondary,
                       }}
                     >
-                      <Text style={{ fontSize: 13 }}>{it.icon || '✨'}</Text>
-                      <Text
-                        allowFontScaling={false}
-                        numberOfLines={1}
+                      {language === 'ru' ? 'Без' : 'None'}
+                    </Text>
+                  </Pressable>
+
+                  {owned.map((it) => {
+                    const active = equippedCode === it.code;
+                    const itemLabel = language === 'ru' ? it.name_ru : it.name_en;
+                    return (
+                      <Pressable
+                        key={it.code}
+                        disabled={savingPetTint}
+                        onPress={() => void handleEquipSlot(active ? '' : it.code, slot)}
                         style={{
-                          fontSize: 11,
-                          fontWeight: '800',
-                          color: active ? colors.neonLime : colors.textPrimary,
+                          width: '31%',
+                          minHeight: 78,
+                          borderRadius: radius.md,
+                          borderWidth: active ? 2 : 1,
+                          borderColor: active ? colors.neonLime : colors.surfaceBorder,
+                          backgroundColor: active ? colors.primarySoft : colors.surface2,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding: 6,
+                          gap: 4,
                         }}
                       >
-                        {itemLabel}
+                        {active ? (
+                          <View style={{ position: 'absolute', top: 4, right: 4 }}>
+                            <Ionicons name="checkmark-circle" size={14} color={colors.neonLime} />
+                          </View>
+                        ) : null}
+                        <Text style={{ fontSize: 28 }}>{it.icon || '✨'}</Text>
+                        <Text
+                          allowFontScaling={false}
+                          numberOfLines={2}
+                          style={{
+                            fontSize: 10,
+                            fontWeight: '800',
+                            color: active ? colors.neonLime : colors.textPrimary,
+                            textAlign: 'center',
+                          }}
+                        >
+                          {itemLabel}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {owned.length === 0 ? (
+                  <Text allowFontScaling style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 8 }}>
+                    {language === 'ru'
+                      ? 'В этом разделе пока пусто — загляните в Магазин!'
+                      : 'Nothing owned here yet — visit the Shop!'}
+                  </Text>
+                ) : null}
+
+                {slot === 'pet' && profile?.equipped_pet && PET_MAP[profile.equipped_pet] ? (
+                  <View style={{ gap: 6, marginTop: 4 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text allowFontScaling style={styles.pickerLabel}>
+                        {language === 'ru' ? 'Цвет ауры питомца' : 'Pet Aura Color'}
                       </Text>
-                    </Pressable>
-                  );
-                })}
+                      <Pressable disabled={savingPetTint} onPress={() => void handleRemovePet()} hitSlop={8}>
+                        <Text allowFontScaling={false} style={{ color: colors.error, fontSize: 11, fontWeight: '800' }}>
+                          {language === 'ru' ? 'Убрать' : 'Remove'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                    <View style={styles.bgSwatchesRow}>
+                      <Pressable
+                        disabled={savingPetTint}
+                        onPress={() => void handleSetPetTint(null)}
+                        style={[
+                          styles.bgSwatch,
+                          styles.bgSwatchAuto,
+                          !profile.equipped_pet_tint && styles.bgSwatchActive,
+                        ]}
+                      >
+                        <Ionicons name="refresh" size={14} color={colors.textSecondary} />
+                      </Pressable>
+                      {PET_TINT_PRESETS.map((preset) => {
+                        const active = profile.equipped_pet_tint === preset.color;
+                        return (
+                          <Pressable
+                            key={preset.id}
+                            disabled={savingPetTint}
+                            onPress={() => void handleSetPetTint(preset.color)}
+                            style={[
+                              styles.bgSwatch,
+                              { backgroundColor: preset.color },
+                              active && styles.bgSwatchActive,
+                            ]}
+                          />
+                        );
+                      })}
+                    </View>
+                  </View>
+                ) : null}
               </View>
-            </View>
-          );
-        })}
+            );
+          })()
+        )}
 
         <Button
           title={language === 'ru' ? 'Больше в Магазине' : 'More in Shop'}

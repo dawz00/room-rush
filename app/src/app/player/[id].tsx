@@ -17,14 +17,15 @@ import {
   blockUser,
   createLobby,
   getFriendlyError,
+  getMatchHistory,
   getPlayerProfile,
   inviteToLobby,
   sendFriendRequest,
   unblockUser,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
-import { formatElapsedMs, formatPercent } from '@/lib/gameRules';
-import type { PlayerProfile } from '@/lib/types';
+import { formatElapsedMs, formatPercent, formatRatingDelta } from '@/lib/gameRules';
+import type { MatchHistoryRow, PlayerProfile } from '@/lib/types';
 import { divisionColors, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function PlayerProfileScreen() {
@@ -35,13 +36,18 @@ export default function PlayerProfileScreen() {
   const styles = useThemedStyles(makeStyles);
 
   const [data, setData] = useState<PlayerProfile | null>(null);
+  const [recentMatches, setRecentMatches] = useState<MatchHistoryRow[]>([]);
   const [reportOpen, setReportOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const pp = await getPlayerProfile(id);
+      const [pp, hist] = await Promise.all([
+        getPlayerProfile(id),
+        getMatchHistory(id, 0, 3).catch(() => []),
+      ]);
       setData(pp);
+      setRecentMatches(hist ?? []);
     } catch (err) {
       showToast(getFriendlyError(err, language), 'error');
     }
@@ -203,6 +209,63 @@ export default function PlayerProfileScreen() {
               </View>
             ))}
           </Card>
+
+          {recentMatches.length > 0 ? (
+            <Card style={styles.sectionCard}>
+              <Text allowFontScaling style={styles.sectionLabel}>
+                {language === 'ru' ? 'ПОСЛЕДНИЕ МАТЧИ' : 'RECENT MATCHES'}
+              </Text>
+              {recentMatches.map((m) => {
+                const resColor =
+                  m.result === 'win' ? colors.success : m.result === 'loss' ? colors.error : colors.warning;
+                const resText =
+                  m.result === 'win'
+                    ? language === 'ru' ? 'ПОБЕДА' : 'WIN'
+                    : m.result === 'loss'
+                      ? language === 'ru' ? 'ПОРАЖ.' : 'LOSS'
+                      : language === 'ru' ? 'НИЧЬЯ' : 'DRAW';
+                return (
+                  <View
+                    key={m.match_id}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                      paddingVertical: 6,
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: colors.surfaceBorder,
+                    }}
+                  >
+                    <View
+                      style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: radius.sm,
+                        backgroundColor: `${resColor}22`,
+                        borderWidth: 1,
+                        borderColor: resColor,
+                      }}
+                    >
+                      <Text allowFontScaling={false} style={{ color: resColor, fontSize: 10, fontWeight: '900' }}>
+                        {resText}
+                      </Text>
+                    </View>
+                    <View style={styles.flex}>
+                      <Text allowFontScaling style={{ color: colors.textPrimary, fontSize: 13, fontWeight: '800' }}>
+                        {m.my_score} – {m.best_opponent_score} · {t(`modes.${m.mode}Short`)}
+                      </Text>
+                      <Text allowFontScaling numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 11 }}>
+                        {m.opponents.map((o) => `@${o.username}`).join(', ')}
+                      </Text>
+                    </View>
+                    <Text allowFontScaling style={{ color: resColor, fontSize: 13, fontWeight: '900' }}>
+                      {m.rating_change !== null ? formatRatingDelta(m.rating_change) : '—'}
+                    </Text>
+                  </View>
+                );
+              })}
+            </Card>
+          ) : null}
 
           {unlockedAchievements.length > 0 ? (
             <Card style={styles.sectionCard}>
