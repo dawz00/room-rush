@@ -12,7 +12,7 @@ import { AppState } from 'react-native';
 import { GAME_CONFIG } from '@/config/app';
 import { detectDeviceLanguage, translate } from '@/i18n';
 import { amIAdmin, getMyProfile, getNotifications, heartbeat } from './api';
-import { setHapticsEnabled } from './feedback';
+import { setHapticsEnabled, setSoundEnabled } from './feedback';
 import { registerForPushNotificationsAsync } from './push';
 import { useUserRealtime } from './realtime';
 import { isSupabaseConfigured, supabase } from './supabase';
@@ -62,6 +62,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       if (p?.settings?.haptics !== undefined) {
         setHapticsEnabled(p.settings.haptics !== false);
+      }
+      if (p?.settings?.sound !== undefined) {
+        setSoundEnabled(p.settings.sound !== false);
       }
       if (p) {
         amIAdmin()

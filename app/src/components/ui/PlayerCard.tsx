@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Text, View, type ViewStyle } from 'react-native';
 import type { RankTier } from '@/lib/types';
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useThemedStyles, type PaletteColors } from '@/theme';
 import { Avatar } from './Avatar';
 import { RankBadge } from './RankBadge';
 
@@ -34,6 +34,7 @@ export function PlayerCard({
   rightSlot,
   style,
 }: PlayerCardProps) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View
       style={[
@@ -78,15 +79,15 @@ export function PlayerCard({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.md,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
     padding: spacing.md,
   },
   compact: {
@@ -98,47 +99,47 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.xs,
   },
   name: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     flexShrink: 1,
   },
   nameCompact: {
     fontSize: 14,
   },
   handle: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
     marginTop: 3,
-    flexWrap: 'wrap',
+    flexWrap: 'wrap' as const,
   },
   status: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 11,
-    fontWeight: '800',
-    textTransform: 'uppercase',
+    fontWeight: '800' as const,
+    textTransform: 'uppercase' as const,
   },
   badge: {
-    backgroundColor: colors.neonLime,
+    backgroundColor: c.neonLime,
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: radius.sm,
   },
   badgeText: {
-    color: colors.inkOnLime,
+    color: c.inkOnLime,
     fontSize: 9,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.5,
   },
 });

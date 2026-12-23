@@ -3,18 +3,20 @@ import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { Button, Card, Screen, useToast } from '@/components/ui';
 import { APP_NAME, APP_SCHEME } from '@/config/app';
 import { useAuth } from '@/lib/authContext';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 WebBrowser.maybeCompleteAuthSession();
 
 export default function AuthScreen() {
   const { t, refreshProfile } = useAuth();
   const { showToast } = useToast();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
@@ -280,97 +282,97 @@ export default function AuthScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: 'center' as const,
     paddingVertical: spacing.xxl,
     gap: spacing.lg,
   },
   header: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.xs,
   },
   logo: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 2.4,
   },
   title: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 30,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.6,
   },
   subtitle: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 14,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   warnCard: {
     padding: spacing.md,
-    backgroundColor: 'rgba(255, 181, 71, 0.1)',
+    backgroundColor: 'rgba(242, 181, 90, 0.1)',
   },
   warnText: {
-    color: colors.warning,
+    color: c.warning,
     fontSize: 13,
-    fontWeight: '600',
-    textAlign: 'center',
+    fontWeight: '600' as const,
+    textAlign: 'center' as const,
   },
   form: {
     gap: spacing.sm,
   },
   label: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 12,
-    fontWeight: '800',
-    textTransform: 'uppercase',
+    fontWeight: '800' as const,
+    textTransform: 'uppercase' as const,
     letterSpacing: 0.6,
     marginTop: spacing.xs,
   },
   input: {
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    color: colors.white,
+    borderColor: c.surfaceBorder,
+    color: c.textPrimary,
     paddingHorizontal: spacing.md,
     paddingVertical: 13,
     fontSize: 16,
   },
   error: {
-    color: colors.error,
+    color: c.error,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     marginTop: spacing.xs,
   },
   submitBtn: {
     marginTop: spacing.md,
   },
   switchBtn: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     paddingVertical: spacing.sm,
   },
   switchText: {
-    color: colors.electricBlue,
+    color: c.electricBlue,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.md,
   },
   divider: {
     flex: 1,
     height: 1,
-    backgroundColor: colors.surfaceBorder,
+    backgroundColor: c.surfaceBorder,
   },
   dividerText: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   oauthWrap: {
     gap: spacing.sm,

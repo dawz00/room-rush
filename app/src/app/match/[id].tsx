@@ -41,12 +41,12 @@ import {
   tickMatch,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
-import { triggerHaptic } from '@/lib/feedback';
+import { playSound, triggerHaptic } from '@/lib/feedback';
 import { clampElapsedMs, formatElapsedMs, formatSeconds } from '@/lib/gameRules';
 import { useMatchRealtime } from '@/lib/realtime';
 import { getMonotonicMs, getServerNowMs, syncServerTime } from '@/lib/timeSync';
 import type { MatchState, Round, SubmitPhotoResult } from '@/lib/types';
-import { colors, radius, spacing, teamColors } from '@/theme';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 type CapturePhase = 'idle' | 'camera' | 'confirm' | 'verifying';
 
@@ -61,6 +61,8 @@ export default function MatchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, language, t } = useAuth();
   const { showToast } = useToast();
+  const { colors, teamColors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
 
   const [state, setState] = useState<MatchState | null>(null);
@@ -79,6 +81,9 @@ export default function MatchScreen() {
   const itemShownRef = useRef<{ roundId: string; monoMs: number } | null>(null);
   const tickedRoundRef = useRef<string | null>(null);
   const navigatedResultRef = useRef(false);
+  const lastCountdownSecRef = useRef<string | null>(null);
+  const lastUrgentSecRef = useRef<string | null>(null);
+  const lastRoundWinSoundRef = useRef<string | null>(null);
   const stateRef = useRef<MatchState | null>(null);
   useEffect(() => {
     stateRef.current = state;
@@ -149,6 +154,27 @@ export default function MatchScreen() {
       const r = cur?.current_round;
       if (!cur || !r) return;
 
+      // Audio feedback for 3-2-1 countdown and final 5 seconds
+      if (r.status === 'countdown') {
+        const rem = Math.ceil(Math.max(0, (Date.parse(r.started_at) - serverNow) / 1000));
+        if (rem >= 1 && rem <= 3) {
+          const key = `${r.id}:cd:${rem}`;
+          if (lastCountdownSecRef.current !== key) {
+            lastCountdownSecRef.current = key;
+            playSound('countdown');
+          }
+        }
+      } else if (r.status === 'active') {
+        const rem = Math.ceil(Math.max(0, (Date.parse(r.deadline_at) - serverNow) / 1000));
+        if (rem >= 1 && rem <= 5) {
+          const key = `${r.id}:tick:${rem}`;
+          if (lastUrgentSecRef.current !== key) {
+            lastUrgentSecRef.current = key;
+            playSound('tick');
+          }
+        }
+      }
+
       // Trigger idempotent tick_match when countdown starts or deadline passes
       const deadlineMs = Date.parse(r.deadline_at);
       if (
@@ -209,6 +235,19 @@ export default function MatchScreen() {
       }
     }
   }, [currentRoundStatus, capturePhase]);
+
+  // Play victory chime once when player wins the round
+  useEffect(() => {
+    if (!currentRound || !state || currentRound.status !== 'completed') return;
+    const won =
+      currentRound.winner_team !== null &&
+      state.my_team !== null &&
+      currentRound.winner_team === state.my_team;
+    if (won && lastRoundWinSoundRef.current !== currentRound.id) {
+      lastRoundWinSoundRef.current = currentRound.id;
+      playSound('victory');
+    }
+  }, [currentRound, state]);
 
   if (!state) {
     return (
@@ -458,7 +497,7 @@ export default function MatchScreen() {
         <View style={styles.cameraTop}>
           <View style={styles.cameraHeaderRow}>
             <Pressable onPress={() => setCapturePhase('idle')} style={styles.camIconBtn}>
-              <Ionicons name="close" size={24} color={colors.white} />
+              <Ionicons name="close" size={24} color={colors.pureWhite} />
             </Pressable>
             <View style={styles.camItemPill}>
               <Text style={styles.camItemEmoji}>{currentRound.item.icon}</Text>
@@ -482,7 +521,7 @@ export default function MatchScreen() {
             <Ionicons
               name={torch ? 'flash' : 'flash-off'}
               size={22}
-              color={torch ? colors.neonLime : colors.white}
+              color={torch ? colors.neonLime : colors.pureWhite}
             />
           </Pressable>
           <Pressable
@@ -861,198 +900,198 @@ export default function MatchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     paddingVertical: spacing.sm,
     gap: spacing.md,
   },
   centered: {
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: 'center' as const,
     gap: spacing.lg,
     paddingVertical: spacing.lg,
   },
   testBanner: {
-    backgroundColor: 'rgba(255, 181, 71, 0.16)',
+    backgroundColor: 'rgba(242, 181, 90, 0.16)',
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.warning,
+    borderColor: c.warning,
     paddingVertical: 6,
     paddingHorizontal: spacing.md,
-    alignItems: 'center',
+    alignItems: 'center' as const,
   },
   testBannerText: {
-    color: colors.warning,
+    color: c.warning,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.4,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
   },
   roundBadge: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1.5,
   },
   forfeitText: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   timerWrap: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     marginVertical: spacing.xs,
   },
   feedbackCard: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: 4,
     padding: spacing.md,
   },
   feedbackTitle: {
     fontSize: 15,
-    fontWeight: '900',
-    textAlign: 'center',
+    fontWeight: '900' as const,
+    textAlign: 'center' as const,
   },
   feedbackTime: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   feedbackSub: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 12,
-    fontWeight: '700',
-    textAlign: 'center',
+    fontWeight: '700' as const,
+    textAlign: 'center' as const,
   },
   oppStrip: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: spacing.xs,
-    justifyContent: 'center',
+    justifyContent: 'center' as const,
   },
   oppChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.full,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
     paddingVertical: 4,
     paddingHorizontal: 10,
   },
   oppChipName: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     maxWidth: 90,
   },
   oppChipState: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   ctaWrap: {
     gap: spacing.sm,
     marginTop: spacing.xs,
   },
   privacyHint: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 11,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     lineHeight: 15,
   },
   vsKicker: {
-    color: colors.electricBlue,
+    color: c.electricBlue,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 2.5,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   vsHeading: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 32,
-    fontWeight: '900',
-    textAlign: 'center',
+    fontWeight: '900' as const,
+    textAlign: 'center' as const,
   },
   vsList: {
     gap: spacing.sm,
   },
   countdownBody: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: spacing.md,
   },
   getReady: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
   },
   bigCountdown: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 110,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   overlayCard: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.md,
     paddingVertical: spacing.xl,
   },
   overlayTitle: {
     fontSize: 24,
-    fontWeight: '900',
-    textAlign: 'center',
+    fontWeight: '900' as const,
+    textAlign: 'center' as const,
     letterSpacing: 0.6,
   },
   bigEmoji: {
     fontSize: 64,
   },
   overlayItem: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   resultsList: {
-    width: '100%',
+    width: '100%' as const,
     gap: spacing.xs,
   },
   resultLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     paddingVertical: 8,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
   },
   resultPlayer: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     flex: 1,
   },
   resultTime: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   nextRound: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     letterSpacing: 1,
   },
   cameraRoot: {
     flex: 1,
     backgroundColor: '#000',
-    justifyContent: 'space-between',
+    justifyContent: 'space-between' as const,
   },
   cameraTop: {
     paddingTop: 54,
@@ -1062,9 +1101,9 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
   cameraHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     gap: spacing.sm,
   },
   camIconBtn: {
@@ -1072,14 +1111,14 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     backgroundColor: 'rgba(11,16,32,0.72)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   camItemPill: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 6,
     backgroundColor: 'rgba(11,16,32,0.78)',
     borderRadius: radius.full,
@@ -1090,32 +1129,32 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   camItemText: {
-    color: colors.white,
+    color: c.pureWhite,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     flexShrink: 1,
   },
   camTimerPill: {
-    backgroundColor: colors.error,
+    backgroundColor: c.error,
     borderRadius: radius.full,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
   camTimerText: {
-    color: colors.white,
+    color: c.pureWhite,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   camHint: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 13,
-    fontWeight: '800',
-    textAlign: 'center',
+    fontWeight: '800' as const,
+    textAlign: 'center' as const,
   },
   cameraBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-around' as const,
     paddingBottom: 42,
     paddingTop: spacing.lg,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -1125,87 +1164,87 @@ const styles = StyleSheet.create({
     height: 78,
     borderRadius: 39,
     borderWidth: 4,
-    borderColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(200,244,90,0.2)',
+    borderColor: c.pureWhite,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: c.primarySoft,
   },
   shutterInner: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: colors.neonLime,
+    backgroundColor: c.neonLime,
   },
   camSpacer: {
     width: 44,
   },
   permCard: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.md,
   },
   permTitle: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 20,
-    fontWeight: '900',
-    textAlign: 'center',
+    fontWeight: '900' as const,
+    textAlign: 'center' as const,
   },
   permBody: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 14,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     lineHeight: 20,
   },
   confirmContent: {
     flex: 1,
-    justifyContent: 'space-between',
+    justifyContent: 'space-between' as const,
     paddingVertical: spacing.md,
     gap: spacing.md,
   },
   confirmHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
   },
   confirmTitle: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   confirmTime: {
-    color: colors.warning,
+    color: c.warning,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   previewWrap: {
     flex: 1,
     borderRadius: radius.xl,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
+    overflow: 'hidden' as const,
+    backgroundColor: c.surface,
     borderWidth: 2,
-    borderColor: colors.electricBlue,
+    borderColor: c.electricBlue,
   },
   previewImg: {
-    width: '100%',
-    height: '100%',
+    width: '100%' as const,
+    height: '100%' as const,
   },
   confirmActions: {
     gap: spacing.sm,
   },
   verifyCard: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.md,
     paddingVertical: spacing.xxl,
   },
   verifyTitle: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 18,
-    fontWeight: '900',
-    textAlign: 'center',
+    fontWeight: '900' as const,
+    textAlign: 'center' as const,
   },
   verifySlow: {
-    color: colors.warning,
+    color: c.warning,
     fontSize: 13,
-    fontWeight: '700',
-    textAlign: 'center',
+    fontWeight: '700' as const,
+    textAlign: 'center' as const,
   },
 });

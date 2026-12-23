@@ -8,7 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 interface ModalSheetProps {
   visible: boolean;
@@ -25,6 +25,8 @@ export function ModalSheet({
   children,
   contentStyle,
 }: ModalSheetProps) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <Modal
       visible={visible}
@@ -54,44 +56,44 @@ export function ModalSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   backdrop: {
     flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: 'flex-end',
+    backgroundColor: c.overlay,
+    justifyContent: 'flex-end' as const,
   },
   sheet: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     borderWidth: 1,
     borderBottomWidth: 0,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxxl,
     gap: spacing.md,
-    maxHeight: '88%',
+    maxHeight: '88%' as const,
   },
   handle: {
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.surfaceBorder,
-    alignSelf: 'center',
+    backgroundColor: c.surfaceBorder,
+    alignSelf: 'center' as const,
     marginBottom: spacing.xs,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
   },
   title: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.4,
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
   },
   closeBtn: {
     padding: 4,

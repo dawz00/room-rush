@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { colors, radius } from '@/theme';
+import { View } from 'react-native';
+import { radius, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 interface ProgressBarProps {
   value: number; // 0..1
@@ -8,28 +8,31 @@ interface ProgressBarProps {
   height?: number;
 }
 
-export function ProgressBar({ value, color = colors.neonLime, height = 8 }: ProgressBarProps) {
+export function ProgressBar({ value, color, height = 8 }: ProgressBarProps) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
+  const fill = color ?? colors.neonLime;
   const pct = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0)) * 100;
   return (
     <View style={[styles.track, { height, borderRadius: height / 2 }]}>
       <View
         style={[
           styles.fill,
-          { width: `${pct}%`, backgroundColor: color, borderRadius: height / 2 },
+          { width: `${pct}%`, backgroundColor: fill, borderRadius: height / 2 },
         ]}
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   track: {
-    width: '100%',
-    backgroundColor: colors.surface2,
-    overflow: 'hidden',
+    width: '100%' as const,
+    backgroundColor: c.surface2,
+    overflow: 'hidden' as const,
     borderRadius: radius.full,
   },
   fill: {
-    height: '100%',
+    height: '100%' as const,
   },
 });

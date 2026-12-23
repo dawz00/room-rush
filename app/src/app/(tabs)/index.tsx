@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { ModePickerModal } from '@/components/ModePickerModal';
+import { ThemePickerModal } from '@/components/ThemePickerModal';
 import {
   Avatar,
   Button,
@@ -26,14 +27,17 @@ import {
 import { useAuth } from '@/lib/authContext';
 import { useUserRealtime } from '@/lib/realtime';
 import type { Invite, MatchHistoryRow, Mode } from '@/lib/types';
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function HomeScreen() {
   const { profile, user, language, unreadCount, supabaseReady, t, refreshNotifications } =
     useAuth();
   const { showToast } = useToast();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
 
   const [playModeOpen, setPlayModeOpen] = useState(false);
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [friendsModalOpen, setFriendsModalOpen] = useState(false);
   const [createModeOpen, setCreateModeOpen] = useState(false);
   const [joinCode, setJoinCode] = useState('');
@@ -161,11 +165,18 @@ export default function HomeScreen() {
 
         <View style={styles.topIcons}>
           <Pressable
+            onPress={() => setThemePickerOpen(true)}
+            style={styles.iconBtn}
+            accessibilityLabel={language === 'ru' ? 'Оформление' : 'Appearance'}
+          >
+            <Ionicons name="color-palette-outline" size={21} color={colors.neonLime} />
+          </Pressable>
+          <Pressable
             onPress={() => router.push('/notifications')}
             style={styles.iconBtn}
             accessibilityLabel={t('notifications.title')}
           >
-            <Ionicons name="notifications-outline" size={22} color={colors.white} />
+            <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
             {unreadCount > 0 ? (
               <View style={styles.badge}>
                 <Text allowFontScaling={false} style={styles.badgeText}>
@@ -179,7 +190,7 @@ export default function HomeScreen() {
             style={styles.iconBtn}
             accessibilityLabel={t('profile.settings')}
           >
-            <Ionicons name="settings-outline" size={22} color={colors.white} />
+            <Ionicons name="settings-outline" size={22} color={colors.textPrimary} />
           </Pressable>
         </View>
       </View>
@@ -256,12 +267,32 @@ export default function HomeScreen() {
         </Text>
         <Button
           title={t('home.playNow')}
-          subtitle={t('home.playNowSub')}
+          subtitle={`${t('home.playNowSub')} · 1v1`}
           size="xl"
           onPress={() => setPlayModeOpen(true)}
           leftIcon={<Ionicons name="flash" size={28} color={colors.inkOnLime} />}
           style={styles.playBtn}
         />
+        <View style={styles.modeBadgesRow}>
+          {(['1v1', '2v2', '1v3', '1v4'] as Mode[]).map((m) => (
+            <Pressable
+              key={m}
+              onPress={() => handleStartMatchmaking(m)}
+              style={({ pressed }) => [
+                styles.modeChip,
+                m === '1v1' && styles.modeChipPrimary,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                allowFontScaling={false}
+                style={[styles.modeChipText, m === '1v1' && styles.modeChipTextPrimary]}
+              >
+                {t(`modes.${m}Short`)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
 
       {/* Secondary Actions */}
@@ -396,25 +427,31 @@ export default function HomeScreen() {
         title={t('home.createLobby')}
         selectedMode="1v1"
       />
+
+      {/* Appearance & Theme Picker */}
+      <ThemePickerModal
+        visible={themePickerOpen}
+        onClose={() => setThemePickerOpen(false)}
+      />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     paddingTop: spacing.sm,
     gap: spacing.md,
   },
   flex: { flex: 1 },
   topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     gap: spacing.sm,
   },
   playerChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
     flex: 1,
   },
@@ -423,59 +460,59 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   handle: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   topIcons: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.xs,
   },
   iconBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: c.surfaceBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   badge: {
-    position: 'absolute',
+    position: 'absolute' as const,
     top: -2,
     right: -2,
-    backgroundColor: colors.error,
+    backgroundColor: c.error,
     minWidth: 18,
     height: 18,
     borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingHorizontal: 4,
   },
   badgeText: {
-    color: colors.white,
+    color: c.pureWhite,
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   noticeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
     padding: spacing.md,
-    backgroundColor: 'rgba(255,181,71,0.08)',
+    backgroundColor: 'rgba(242,181,90,0.1)',
   },
   noticeText: {
-    color: colors.warning,
+    color: c.warning,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     flex: 1,
   },
   rejoinBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.md,
-    backgroundColor: colors.electricBlue,
+    backgroundColor: c.electricBlue,
     borderRadius: radius.lg,
     padding: spacing.md,
   },
@@ -483,74 +520,101 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: colors.neonLime,
+    backgroundColor: c.neonLime,
   },
   rejoinTitle: {
-    color: colors.white,
+    color: c.pureWhite,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.5,
   },
   rejoinSub: {
-    color: 'rgba(255,255,255,0.82)',
+    color: 'rgba(255,255,255,0.85)',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   invitesWrap: {
     gap: spacing.sm,
   },
   sectionLabel: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
   },
   inviteCard: {
     gap: spacing.sm,
     padding: spacing.md,
   },
   inviteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
   },
   inviteText: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     flex: 1,
   },
   inviteActions: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.sm,
   },
   hero: {
-    alignItems: 'stretch',
-    gap: spacing.md,
-    paddingVertical: spacing.lg,
+    alignItems: 'stretch' as const,
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
   },
   heroKicker: {
-    color: colors.electricBlue,
+    color: c.neonLime,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 3.5,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   playBtn: {
-    width: '100%',
+    width: '100%' as const,
     minHeight: 84,
   },
+  modeBadgesRow: {
+    flexDirection: 'row' as const,
+    justifyContent: 'center' as const,
+    gap: spacing.xs,
+    marginTop: 2,
+  },
+  modeChip: {
+    backgroundColor: c.surface,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  modeChipPrimary: {
+    backgroundColor: c.primarySoft,
+    borderColor: c.neonLime,
+  },
+  modeChipText: {
+    color: c.textSecondary,
+    fontSize: 11,
+    fontWeight: '800' as const,
+    letterSpacing: 0.4,
+  },
+  modeChipTextPrimary: {
+    color: c.neonLime,
+  },
   actionsGrid: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.md,
   },
   actionTile: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
     padding: spacing.lg,
     gap: spacing.sm,
   },
@@ -561,89 +625,89 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   tileTitle: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   dailyCard: {
-    opacity: 0.72,
+    opacity: 0.78,
     padding: spacing.md,
   },
   dailyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.md,
   },
   dailyTitle: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   dailySub: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 12,
   },
   soonChip: {
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderRadius: radius.full,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
   },
   soonText: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   statsRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.sm,
     marginTop: spacing.xs,
   },
   statBox: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: 'center' as const,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.sm,
     gap: 2,
   },
   statValue: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   statLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.8,
   },
   joinDivider: {
     height: 1,
-    backgroundColor: colors.surfaceBorder,
+    backgroundColor: c.surfaceBorder,
     marginVertical: spacing.xs,
   },
   joinRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.sm,
-    alignItems: 'center',
+    alignItems: 'center' as const,
   },
   codeInput: {
     flex: 1,
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    color: colors.white,
+    borderColor: c.surfaceBorder,
+    color: c.textPrimary,
     paddingHorizontal: spacing.md,
     paddingVertical: 12,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     letterSpacing: 1.5,
   },
 });

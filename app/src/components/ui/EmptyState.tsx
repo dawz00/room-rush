@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, spacing } from '@/theme';
+import { Text, View } from 'react-native';
+import { spacing, useThemedStyles, type PaletteColors } from '@/theme';
 import { Button } from './Button';
 
 interface EmptyStateProps {
@@ -12,6 +12,7 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({ icon = '🎯', title, body, actionTitle, onAction }: EmptyStateProps) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.wrap}>
       <Text style={styles.icon}>{icon}</Text>
@@ -30,10 +31,10 @@ export function EmptyState({ icon = '🎯', title, body, actionTitle, onAction }
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   wrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingVertical: spacing.xxxl,
     paddingHorizontal: spacing.xl,
     gap: spacing.sm,
@@ -43,15 +44,15 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   title: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 16,
-    fontWeight: '800',
-    textAlign: 'center',
+    fontWeight: '800' as const,
+    textAlign: 'center' as const,
   },
   body: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 14,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     lineHeight: 20,
     marginBottom: spacing.sm,
   },

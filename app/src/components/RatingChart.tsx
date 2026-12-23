@@ -1,8 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import type { RatingPoint } from '@/lib/types';
-import { colors, spacing } from '@/theme';
+import { spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 interface RatingChartProps {
   points: RatingPoint[];
@@ -11,6 +11,8 @@ interface RatingChartProps {
 }
 
 export function RatingChart({ points, height = 140, emptyLabel }: RatingChartProps) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const width = 320;
   const padX = 12;
   const padY = 16;
@@ -101,29 +103,29 @@ export function RatingChart({ points, height = 140, emptyLabel }: RatingChartPro
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   wrap: {
-    width: '100%',
+    width: '100%' as const,
     gap: 2,
   },
   axis: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
     paddingHorizontal: spacing.xs,
   },
   axisText: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   empty: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingHorizontal: spacing.lg,
   },
   emptyText: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 13,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
 });

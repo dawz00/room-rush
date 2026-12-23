@@ -1,18 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Card, EmptyState, LoadingState, Screen } from '@/components/ui';
 import { localizeItemName } from '@/i18n';
 import { getItemStats } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import { formatElapsedMs, formatPercent } from '@/lib/gameRules';
 import type { ItemStat } from '@/lib/types';
-import { CATEGORY_ICONS, colors, spacing } from '@/theme';
+import { CATEGORY_ICONS, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function ItemStatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, language, t } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const [stat, setStat] = useState<ItemStat | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -28,7 +30,7 @@ export default function ItemStatScreen() {
     <Screen scroll edges={['top', 'bottom', 'left', 'right']} contentStyle={styles.content}>
       <View style={styles.navBar}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color={colors.white} />
+          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </Pressable>
         <Text allowFontScaling style={styles.navTitle}>
           {t('profile.items')}
@@ -59,7 +61,7 @@ export default function ItemStatScreen() {
               { label: t('itemStat.avgTime'), val: formatElapsedMs(stat.avg_find_ms), color: colors.electricBlue },
               { label: t('itemStat.successRate'), val: formatPercent(stat.success_rate), color: colors.success },
               { label: t('itemStat.wins'), val: String(stat.win_count), color: colors.warning },
-              { label: t('itemStat.attempts'), val: String(stat.attempts_count), color: colors.white },
+              { label: t('itemStat.attempts'), val: String(stat.attempts_count), color: colors.textPrimary },
             ].map((box) => (
               <Card key={box.label} style={styles.statBox}>
                 <Text allowFontScaling style={[styles.statVal, { color: box.color }]}>
@@ -77,33 +79,35 @@ export default function ItemStatScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     paddingVertical: spacing.sm,
     gap: spacing.md,
   },
   navBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   navTitle: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
   },
   spacer: { width: 40 },
   heroCard: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.sm,
     paddingVertical: spacing.xl,
   },
@@ -111,36 +115,36 @@ const styles = StyleSheet.create({
     fontSize: 64,
   },
   name: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 24,
-    fontWeight: '900',
-    textAlign: 'center',
+    fontWeight: '900' as const,
+    textAlign: 'center' as const,
   },
   sub: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: spacing.sm,
   },
   statBox: {
-    width: '48%',
-    alignItems: 'center',
+    width: '48%' as const,
+    alignItems: 'center' as const,
     gap: 4,
     paddingVertical: spacing.lg,
   },
   statVal: {
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   statLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.7,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
 });

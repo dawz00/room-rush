@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -9,7 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { formatSeconds, isUrgentTime } from '@/lib/gameRules';
-import { colors } from '@/theme';
+import { useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 interface TimerProps {
   remainingSeconds: number;
@@ -26,6 +26,8 @@ export function Timer({
   strokeWidth = 9,
   unitLabel = 'SEC',
 }: TimerProps) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const urgent = isUrgentTime(remainingSeconds, 10);
   const pulse = useSharedValue(1);
 
@@ -100,24 +102,24 @@ export function Timer({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   wrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   center: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
+    position: 'absolute' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   value: {
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: -0.5,
   },
   unit: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     letterSpacing: 1.2,
     marginTop: -2,
   },

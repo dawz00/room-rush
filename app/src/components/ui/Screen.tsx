@@ -3,12 +3,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
   View,
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { colors, spacing } from '@/theme';
+import { spacing, useThemedStyles, type PaletteColors } from '@/theme';
 
 interface ScreenProps {
   children: React.ReactNode;
@@ -29,6 +28,7 @@ export function Screen({
   padded = true,
   keyboard = false,
 }: ScreenProps) {
+  const styles = useThemedStyles(makeStyles);
   const inner = scroll ? (
     <ScrollView
       style={styles.flex}
@@ -62,10 +62,10 @@ export function Screen({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   root: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: c.bg,
   },
   flex: {
     flex: 1,

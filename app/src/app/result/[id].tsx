@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ReportModal } from '@/components/ReportModal';
 import {
@@ -19,10 +19,11 @@ import {
   sendReaction,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
+import { playSound } from '@/lib/feedback';
 import { formatDuration, formatElapsedMs, formatRatingDelta } from '@/lib/gameRules';
 import { useMatchRealtime } from '@/lib/realtime';
 import type { MatchState, ReactionCode } from '@/lib/types';
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 const REACTIONS: ReactionCode[] = [
   'gg',
@@ -36,6 +37,9 @@ export default function ResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, language, t } = useAuth();
   const { showToast } = useToast();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
+  const victoryPlayedRef = useRef(false);
 
   const [state, setState] = useState<MatchState | null>(null);
   const [rematching, setRematching] = useState(false);
@@ -59,6 +63,18 @@ export default function ResultScreen() {
     }, 0);
     return () => clearTimeout(tId);
   }, [loadState]);
+
+  useEffect(() => {
+    if (!state || victoryPlayedRef.current) return;
+    const meRow = state.players.find((p) => p.is_me || p.user_id === user?.id);
+    const myOutcome =
+      meRow?.result ??
+      (state.winner_team === null ? 'draw' : state.winner_team === meRow?.team ? 'win' : 'loss');
+    if (myOutcome === 'win') {
+      victoryPlayedRef.current = true;
+      playSound('victory');
+    }
+  }, [state, user?.id]);
 
   useMatchRealtime(
     id,
@@ -322,55 +338,55 @@ export default function ResultScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     paddingVertical: spacing.lg,
     gap: spacing.md,
   },
   flex: { flex: 1 },
   hero: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.xs,
     paddingVertical: spacing.md,
   },
   outcome: {
     fontSize: 40,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1.5,
   },
   scoreBig: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 32,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   metaStrip: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.sm,
   },
   metaText: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     letterSpacing: 0.6,
   },
   ratingCard: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.sm,
   },
   ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
   },
   ratingNum: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   arrow: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   deltaBadge: {
     paddingHorizontal: 10,
@@ -379,106 +395,106 @@ const styles = StyleSheet.create({
   },
   deltaText: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   unrankedSub: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 13,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   sectionCard: {
     gap: spacing.sm,
   },
   sectionLabel: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
   },
   reactionRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: spacing.xs,
   },
   reactionChip: {
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderRadius: radius.full,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
   reactionActive: {
-    borderColor: colors.neonLime,
-    backgroundColor: 'rgba(200,244,90,0.14)',
+    borderColor: c.neonLime,
+    backgroundColor: c.primarySoft,
   },
   reactionText: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   receivedWrap: {
     gap: 2,
     paddingTop: spacing.xs,
   },
   receivedText: {
-    color: colors.electricBlue,
+    color: c.electricBlue,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   roundRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
     paddingVertical: spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.surfaceBorder,
+    borderBottomColor: c.surfaceBorder,
   },
   roundNum: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     width: 26,
   },
   roundEmoji: {
     fontSize: 22,
   },
   roundItem: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   timesRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: spacing.sm,
     marginTop: 2,
   },
   timeCell: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   oppRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
-    flexWrap: 'wrap',
+    flexWrap: 'wrap' as const,
   },
   oppName: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   oppSub: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 12,
   },
   reportLink: {
-    color: colors.error,
+    color: c.error,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   actions: {
     gap: spacing.sm,

@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Share, Text, View } from 'react-native';
 import {
   Avatar,
   Button,
@@ -23,12 +23,14 @@ import {
 import { useAuth } from '@/lib/authContext';
 import { useMatchRealtime } from '@/lib/realtime';
 import type { Friend, MatchState } from '@/lib/types';
-import { colors, radius, spacing, teamColors } from '@/theme';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function LobbyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, language, t } = useAuth();
   const { showToast } = useToast();
+  const { colors, teamColors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
 
   const [state, setState] = useState<MatchState | null>(null);
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -252,87 +254,87 @@ export default function LobbyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     paddingVertical: spacing.lg,
     gap: spacing.md,
   },
   flex: { flex: 1 },
   header: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: 4,
   },
   modeTag: {
-    color: colors.electricBlue,
+    color: c.electricBlue,
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1.5,
   },
   title: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   codeCard: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.sm,
   },
   sectionLabel: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
   },
   code: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 34,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 5,
   },
   rowGap: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.sm,
-    width: '100%',
+    width: '100%' as const,
   },
   section: {
     gap: spacing.sm,
   },
   emptySlot: {
     borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.surfaceBorder,
+    borderStyle: 'dashed' as const,
+    borderColor: c.surfaceBorder,
     borderRadius: radius.lg,
     padding: spacing.lg,
-    alignItems: 'center',
+    alignItems: 'center' as const,
   },
   emptyText: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   note: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 12,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   noFriends: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 13,
   },
   friendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
     padding: spacing.md,
   },
   friendName: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   friendSub: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 12,
   },
   footer: {

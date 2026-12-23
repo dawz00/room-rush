@@ -24,12 +24,14 @@ import {
 import { useAuth } from '@/lib/authContext';
 import { formatElapsedMs, formatPercent } from '@/lib/gameRules';
 import type { PlayerProfile } from '@/lib/types';
-import { colors, divisionColors, radius, spacing } from '@/theme';
+import { divisionColors, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function PlayerProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, language, t } = useAuth();
   const { showToast } = useToast();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
 
   const [data, setData] = useState<PlayerProfile | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -101,7 +103,7 @@ export default function PlayerProfileScreen() {
     <Screen scroll edges={['top', 'bottom', 'left', 'right']} contentStyle={styles.content}>
       <View style={styles.navBar}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color={colors.white} />
+          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </Pressable>
         <Text allowFontScaling style={styles.navTitle}>
           {t('player.title')}
@@ -224,95 +226,97 @@ export default function PlayerProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     paddingVertical: spacing.sm,
     gap: spacing.md,
   },
   flex: { flex: 1 },
   navBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   navTitle: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
   },
   spacer: { width: 40 },
   heroCard: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.xs,
   },
   name: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     marginTop: spacing.xs,
   },
   handle: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 14,
     marginBottom: spacing.xs,
   },
   actionRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.sm,
   },
   privateCard: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.sm,
     paddingVertical: spacing.xxl,
   },
   privateText: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   sectionCard: {
     gap: spacing.sm,
   },
   sectionLabel: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
   },
   statLine: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
     paddingVertical: 5,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.surfaceBorder,
+    borderBottomColor: c.surfaceBorder,
   },
-  statKey: { color: colors.textSecondary, fontSize: 13 },
-  statVal: { color: colors.white, fontSize: 14, fontWeight: '800' },
-  achGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  statKey: { color: c.textSecondary, fontSize: 13 },
+  statVal: { color: c.textPrimary, fontSize: 14, fontWeight: '800' as const },
+  achGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: spacing.sm },
   achTile: {
-    width: '30.5%',
-    backgroundColor: colors.surface2,
+    width: '30.5%' as const,
+    backgroundColor: c.surface2,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.neonLime,
+    borderColor: c.neonLime,
     padding: spacing.sm,
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: 4,
   },
-  achLocked: { opacity: 0.35, borderColor: colors.surfaceBorder },
+  achLocked: { opacity: 0.35, borderColor: c.surfaceBorder },
   achEmoji: { fontSize: 22 },
-  achTitle: { color: colors.white, fontSize: 11, textAlign: 'center', fontWeight: '700' },
+  achTitle: { color: c.textPrimary, fontSize: 11, textAlign: 'center' as const, fontWeight: '700' as const },
   dangerRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.sm,
     marginTop: spacing.sm,
   },

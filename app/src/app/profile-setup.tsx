@@ -1,16 +1,18 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { Button, Card, Screen, useToast } from '@/components/ui';
 import { completeProfile, getFriendlyError } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import { isValidUsername } from '@/lib/gameRules';
 import type { Language } from '@/lib/types';
-import { AVATARS, colors, radius, spacing } from '@/theme';
+import { AVATARS, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function ProfileSetupScreen() {
   const { t, language, setLanguageLocal, refreshProfile } = useAuth();
   const { showToast } = useToast();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
 
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -146,124 +148,124 @@ export default function ProfileSetupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     paddingVertical: spacing.xl,
     gap: spacing.lg,
   },
   header: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.xs,
   },
   title: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 28,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.6,
   },
   subtitle: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 14,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   card: {
     gap: spacing.sm,
   },
   label: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 12,
-    fontWeight: '800',
-    textTransform: 'uppercase',
+    fontWeight: '800' as const,
+    textTransform: 'uppercase' as const,
     letterSpacing: 0.6,
     marginTop: spacing.sm,
   },
   handleInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface2,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    backgroundColor: c.surface2,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
     paddingHorizontal: spacing.md,
   },
   at: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     marginRight: 4,
   },
   handleInput: {
     flex: 1,
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 16,
     paddingVertical: 13,
   },
   hint: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 12,
   },
   input: {
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    color: colors.white,
+    borderColor: c.surfaceBorder,
+    color: c.textPrimary,
     paddingHorizontal: spacing.md,
     paddingVertical: 13,
     fontSize: 16,
   },
   avatarGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: spacing.sm,
-    justifyContent: 'space-between',
+    justifyContent: 'space-between' as const,
     marginTop: spacing.xs,
   },
   avatarItem: {
-    width: '22%',
+    width: '22%' as const,
     aspectRatio: 1,
     borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     borderWidth: 2,
     borderColor: 'transparent',
   },
   avatarActive: {
-    borderColor: colors.neonLime,
+    borderColor: c.neonLime,
     transform: [{ scale: 1.06 }],
   },
   avatarEmoji: {
     fontSize: 28,
   },
   langRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.sm,
   },
   langBtn: {
     flex: 1,
     paddingVertical: 12,
     borderRadius: radius.md,
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderWidth: 1.5,
-    borderColor: colors.surfaceBorder,
-    alignItems: 'center',
+    borderColor: c.surfaceBorder,
+    alignItems: 'center' as const,
   },
   langBtnActive: {
-    borderColor: colors.neonLime,
-    backgroundColor: 'rgba(200, 244, 90, 0.1)',
+    borderColor: c.neonLime,
+    backgroundColor: c.primarySoft,
   },
   langText: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   langTextActive: {
-    color: colors.white,
+    color: c.textPrimary,
   },
   error: {
-    color: colors.error,
+    color: c.error,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     marginTop: spacing.xs,
   },
   submit: {

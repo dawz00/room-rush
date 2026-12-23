@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { MatchPlayer } from '@/lib/types';
-import { colors, radius, spacing, teamColors } from '@/theme';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 interface ScoreboardProps {
   players: MatchPlayer[];
@@ -25,6 +25,8 @@ export function Scoreboard({
   teamLabelPrefix = 'T',
   youLabel = 'YOU',
 }: ScoreboardProps) {
+  const { colors, teamColors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const byTeam = new Map<number, MatchPlayer[]>();
   for (const p of players) {
     const arr = byTeam.get(p.team) ?? [];
@@ -82,36 +84,36 @@ export function Scoreboard({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   row: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.sm,
   },
   cell: {
     flex: 1,
-    alignItems: 'center',
-    backgroundColor: colors.surface,
+    alignItems: 'center' as const,
+    backgroundColor: c.surface,
     borderRadius: radius.md,
     borderWidth: 1.5,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.xs,
     gap: 2,
   },
   label: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
   },
   score: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   pips: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 4,
     marginTop: 2,
   },
@@ -119,6 +121,6 @@ const styles = StyleSheet.create({
     width: 8,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
   },
 });

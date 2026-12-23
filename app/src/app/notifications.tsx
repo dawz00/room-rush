@@ -1,15 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Button, Card, EmptyState, LoadingState, Screen } from '@/components/ui';
 import { getNotifications, markNotificationsRead } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import type { AppNotification } from '@/lib/types';
-import { colors, spacing } from '@/theme';
+import { spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function NotificationsScreen() {
   const { t, supabaseReady, refreshNotifications } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -68,7 +70,7 @@ export default function NotificationsScreen() {
     <Screen scroll edges={['top', 'bottom', 'left', 'right']} contentStyle={styles.content}>
       <View style={styles.navBar}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color={colors.white} />
+          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </Pressable>
         <Text allowFontScaling style={styles.navTitle}>
           {t('notifications.title')}
@@ -101,39 +103,41 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     paddingVertical: spacing.sm,
     gap: spacing.sm,
   },
   navBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginBottom: spacing.xs,
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   navTitle: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
   },
   item: { gap: 4, padding: spacing.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  row: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: spacing.xs },
   dot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.neonLime,
+    backgroundColor: c.neonLime,
   },
-  itemTitle: { color: colors.white, fontSize: 15, fontWeight: '800' },
-  itemBody: { color: colors.textSecondary, fontSize: 13 },
+  itemTitle: { color: c.textPrimary, fontSize: 15, fontWeight: '800' as const },
+  itemBody: { color: c.textSecondary, fontSize: 13 },
 });

@@ -1,9 +1,9 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { MODE_LIST } from '@/config/app';
 import { useAuth } from '@/lib/authContext';
 import type { Mode } from '@/lib/types';
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useThemedStyles, type PaletteColors } from '@/theme';
 import { ModalSheet } from './ui/ModalSheet';
 
 interface ModePickerModalProps {
@@ -22,6 +22,7 @@ export function ModePickerModal({
   selectedMode = '1v1',
 }: ModePickerModalProps) {
   const { t } = useAuth();
+  const styles = useThemedStyles(makeStyles);
 
   return (
     <ModalSheet visible={visible} onClose={onClose} title={title ?? t('modes.selectTitle')}>
@@ -65,23 +66,23 @@ export function ModePickerModal({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   list: {
     gap: spacing.sm,
   },
   option: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.md,
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderRadius: radius.lg,
     borderWidth: 1.5,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
     padding: spacing.md,
   },
   optionSelected: {
-    borderColor: colors.neonLime,
-    backgroundColor: 'rgba(200, 244, 90, 0.08)',
+    borderColor: c.neonLime,
+    backgroundColor: c.primarySoft,
   },
   pressed: {
     opacity: 0.85,
@@ -90,9 +91,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: c.surface,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   icon: {
     fontSize: 22,
@@ -102,35 +103,35 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
   },
   name: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 16,
-    fontWeight: '900',
-    textTransform: 'uppercase',
+    fontWeight: '900' as const,
+    textTransform: 'uppercase' as const,
   },
   chip: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: radius.full,
   },
   chipText: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   desc: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '500' as const,
   },
   arrow: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 24,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
 });

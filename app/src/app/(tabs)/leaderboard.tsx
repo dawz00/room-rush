@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -13,13 +12,15 @@ import { Avatar, EmptyState, RankBadge, Screen } from '@/components/ui';
 import { getLeaderboard, getMyRank } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import type { LeaderRow } from '@/lib/types';
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 type Scope = 'global' | 'friends' | 'weekly';
 const PAGE_SIZE = 50;
 
 export default function LeaderboardScreen() {
   const { t, supabaseReady } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const [scope, setScope] = useState<Scope>('global');
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState<LeaderRow[]>([]);
@@ -168,7 +169,7 @@ export default function LeaderboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   header: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
@@ -176,42 +177,42 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   title: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.6,
   },
   segment: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface,
+    flexDirection: 'row' as const,
+    backgroundColor: c.surface,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
     padding: 3,
   },
   segBtn: {
     flex: 1,
     paddingVertical: 8,
     borderRadius: radius.sm,
-    alignItems: 'center',
+    alignItems: 'center' as const,
   },
   segActive: {
-    backgroundColor: colors.electricBlue,
+    backgroundColor: c.neonLime,
   },
   segText: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   segTextActive: {
-    color: colors.white,
+    color: c.inkOnLime,
   },
   search: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    color: colors.white,
+    borderColor: c.surfaceBorder,
+    color: c.textPrimary,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 14,
@@ -222,64 +223,64 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
     paddingVertical: 10,
     paddingHorizontal: spacing.md,
   },
   rowMe: {
-    borderColor: colors.neonLime,
-    backgroundColor: 'rgba(200, 244, 90, 0.08)',
+    borderColor: c.neonLime,
+    backgroundColor: c.primarySoft,
   },
   rank: {
     width: 38,
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   meta: {
     flex: 1,
     gap: 1,
   },
   name: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   handle: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 12,
   },
   scoreCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
   },
   rating: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   loader: {
     marginVertical: spacing.lg,
   },
   stickyWrap: {
     borderTopWidth: 1,
-    borderTopColor: colors.surfaceBorder,
-    backgroundColor: colors.bg,
+    borderTopColor: c.surfaceBorder,
+    backgroundColor: c.bg,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     gap: 4,
   },
   stickyLabel: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
   },
 });

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { Button, Card, EmptyState, LoadingState, Screen, useToast } from '@/components/ui';
 import {
   adminBanUser,
@@ -22,13 +22,15 @@ import type {
   AdminUser,
   AdminVerificationFailure,
 } from '@/lib/types';
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 type AdminTab = 'items' | 'reports' | 'failures' | 'users' | 'metrics';
 
 export default function AdminScreen() {
   const { isAdmin, language, t } = useAuth();
   const { showToast } = useToast();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
 
   const [tab, setTab] = useState<AdminTab>('metrics');
   const [loading, setLoading] = useState(false);
@@ -91,7 +93,7 @@ export default function AdminScreen() {
     <Screen scroll edges={['top', 'bottom', 'left', 'right']} contentStyle={styles.content}>
       <View style={styles.navBar}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color={colors.white} />
+          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </Pressable>
         <Text allowFontScaling style={styles.navTitle}>
           {t('admin.title')}
@@ -225,52 +227,54 @@ export default function AdminScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: { paddingVertical: spacing.sm, gap: spacing.sm },
   flex: { flex: 1 },
   navBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
-  navTitle: { color: colors.white, fontSize: 16, fontWeight: '900', letterSpacing: 1 },
+  navTitle: { color: c.textPrimary, fontSize: 16, fontWeight: '900' as const, letterSpacing: 1 },
   spacer: { width: 40 },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  tabs: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: spacing.xs },
   tabBtn: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.full,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  tabActive: { backgroundColor: colors.neonLime, borderColor: colors.neonLime },
-  tabText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
-  tabTextActive: { color: colors.inkOnLime },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  metricBox: { width: '48%', alignItems: 'center', gap: 4 },
-  metricVal: { color: colors.neonLime, fontSize: 22, fontWeight: '900' },
-  metricKey: { color: colors.textSecondary, fontSize: 11, fontWeight: '700', textAlign: 'center' },
-  rowCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md },
+  tabActive: { backgroundColor: c.neonLime, borderColor: c.neonLime },
+  tabText: { color: c.textSecondary, fontSize: 12, fontWeight: '800' as const },
+  tabTextActive: { color: c.inkOnLime },
+  grid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: spacing.sm },
+  metricBox: { width: '48%' as const, alignItems: 'center' as const, gap: 4 },
+  metricVal: { color: c.neonLime, fontSize: 22, fontWeight: '900' as const },
+  metricKey: { color: c.textSecondary, fontSize: 11, fontWeight: '700' as const, textAlign: 'center' as const },
+  rowCard: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: spacing.sm, padding: spacing.md },
   colCard: { gap: spacing.xs, padding: spacing.md },
-  btnRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
+  btnRow: { flexDirection: 'row' as const, gap: spacing.sm, marginTop: spacing.xs },
   emoji: { fontSize: 24 },
-  rowTitle: { color: colors.white, fontSize: 14, fontWeight: '800' },
-  rowSub: { color: colors.textSecondary, fontSize: 12 },
+  rowTitle: { color: c.textPrimary, fontSize: 14, fontWeight: '800' as const },
+  rowSub: { color: c.textSecondary, fontSize: 12 },
   search: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    color: colors.white,
+    borderColor: c.surfaceBorder,
+    color: c.textPrimary,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 14,

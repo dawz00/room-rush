@@ -34,10 +34,12 @@ import type {
   PlayerStats,
   RatingPoint,
 } from '@/lib/types';
-import { CATEGORY_ICONS, colors, divisionColors, radius, spacing } from '@/theme';
+import { CATEGORY_ICONS, divisionColors, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function ProfileScreen() {
   const { profile, user, language, supabaseReady, t } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const [stats, setStats] = useState<PlayerStats | null>(null);
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [history, setHistory] = useState<RatingPoint[]>([]);
@@ -319,191 +321,191 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     paddingTop: spacing.sm,
     gap: spacing.md,
   },
   flex: { flex: 1 },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
   },
   title: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.6,
   },
   gearBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: c.surfaceBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   heroCard: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.xs,
   },
   displayName: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     marginTop: spacing.xs,
   },
   handle: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     marginBottom: spacing.xs,
   },
   progWrap: {
-    width: '100%',
+    width: '100%' as const,
     marginTop: spacing.sm,
   },
   wldRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.xs,
   },
   wldBox: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: 'center' as const,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.xs,
     gap: 2,
   },
   wldVal: {
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   wldLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 9,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.6,
   },
   sectionCard: {
     gap: spacing.sm,
   },
   sectionLabel: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
   },
   ratingMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-around' as const,
     paddingTop: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.surfaceBorder,
+    borderTopColor: c.surfaceBorder,
   },
   ratingMetaItem: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: 2,
   },
   metaNum: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   metaCap: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   statLine: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
     paddingVertical: 4,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.surfaceBorder,
+    borderBottomColor: c.surfaceBorder,
   },
   statLineKey: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   statLineVal: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   achGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: spacing.sm,
   },
   achTile: {
-    width: '30.5%',
-    backgroundColor: colors.surface2,
+    width: '30.5%' as const,
+    backgroundColor: c.surface2,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.neonLime,
+    borderColor: c.neonLime,
     padding: spacing.sm,
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: 4,
   },
   achLocked: {
     opacity: 0.38,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
   },
   achIcon: {
     fontSize: 24,
   },
   achTitle: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 11,
-    fontWeight: '700',
-    textAlign: 'center',
+    fontWeight: '700' as const,
+    textAlign: 'center' as const,
   },
   catRow: {
     gap: 4,
   },
   catTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
   },
   catName: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   catPct: {
-    color: colors.electricBlue,
+    color: c.electricBlue,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   listRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.surfaceBorder,
+    borderBottomColor: c.surfaceBorder,
   },
   rowEmoji: {
     fontSize: 24,
   },
   rowTitle: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   rowSub: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 12,
   },
   rowVal: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   resBadge: {
     borderRadius: radius.sm,
@@ -511,14 +513,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 3,
     minWidth: 50,
-    alignItems: 'center',
+    alignItems: 'center' as const,
   },
   resText: {
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   emptySmall: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 13,
     paddingVertical: spacing.sm,
   },

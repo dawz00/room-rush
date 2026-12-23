@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { getFriendlyError, reportUser } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 import { Button } from './ui/Button';
 import { ModalSheet } from './ui/ModalSheet';
 import { useToast } from './ui/Toast';
@@ -32,6 +32,8 @@ export function ReportModal({
 }: ReportModalProps) {
   const { t, language } = useAuth();
   const { showToast } = useToast();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const [reason, setReason] = useState<string>('cheating');
   const [details, setDetails] = useState('');
   const [loading, setLoading] = useState(false);
@@ -92,7 +94,7 @@ export function ReportModal({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   list: {
     gap: spacing.xs,
   },
@@ -100,31 +102,31 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
   },
   reasonActive: {
-    borderColor: colors.error,
-    backgroundColor: 'rgba(240, 93, 101, 0.14)',
+    borderColor: c.error,
+    backgroundColor: 'rgba(239, 112, 118, 0.14)',
   },
   reasonText: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   reasonTextActive: {
-    color: colors.white,
+    color: c.textPrimary,
   },
   input: {
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    color: colors.white,
+    borderColor: c.surfaceBorder,
+    color: c.textPrimary,
     padding: spacing.md,
     minHeight: 74,
-    textAlignVertical: 'top',
+    textAlignVertical: 'top' as const,
     fontSize: 14,
   },
 });

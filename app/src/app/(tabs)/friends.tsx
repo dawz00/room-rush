@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Share, Text, TextInput, View } from 'react-native';
 import {
   Avatar,
   Button,
@@ -23,11 +23,13 @@ import {
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import type { Friend, FriendRequest, PublicPlayer } from '@/lib/types';
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function FriendsScreen() {
   const { profile, language, supabaseReady, t } = useAuth();
   const { showToast } = useToast();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
 
   const [friends, setFriends] = useState<Friend[]>([]);
   const [incoming, setIncoming] = useState<FriendRequest[]>([]);
@@ -288,47 +290,47 @@ export default function FriendsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     paddingTop: spacing.sm,
     gap: spacing.md,
   },
   flex: { flex: 1 },
   title: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.6,
   },
   codeCard: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.sm,
   },
   sectionLabel: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
   },
   myCode: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 28,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 4,
   },
   rowGap: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: spacing.sm,
-    alignItems: 'center',
+    alignItems: 'center' as const,
   },
   input: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    color: colors.white,
+    borderColor: c.surfaceBorder,
+    color: c.textPrimary,
     paddingHorizontal: spacing.md,
     paddingVertical: 11,
     fontSize: 14,
@@ -337,30 +339,30 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   personCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     gap: spacing.sm,
     padding: spacing.md,
   },
   personLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
     flex: 1,
   },
   name: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   handle: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 12,
   },
   pendingTag: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
 });

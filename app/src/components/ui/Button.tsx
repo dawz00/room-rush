@@ -2,7 +2,6 @@ import React from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  StyleSheet,
   Text,
   View,
   type TextStyle,
@@ -14,7 +13,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { triggerHaptic } from '@/lib/feedback';
-import { colors, radius, spacing } from '@/theme';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'blue';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -48,6 +47,8 @@ export function Button({
   textStyle,
   haptic = true,
 }: ButtonProps) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const scale = useSharedValue(1);
   const isDisabled = disabled || loading;
 
@@ -75,7 +76,8 @@ export function Button({
   const labelStyle = styles[`label_${variant}`];
   const sizeStyle = styles[`size_${size}`];
   const textSizeStyle = styles[`textSize_${size}`];
-  const spinnerColor = variant === 'primary' ? colors.inkOnLime : colors.white;
+  const spinnerColor =
+    variant === 'primary' ? colors.inkOnLime : variant === 'blue' ? colors.pureWhite : colors.textPrimary;
 
   return (
     <AnimatedPressable
@@ -128,50 +130,50 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   base: {
     borderRadius: radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    flexDirection: 'row' as const,
     borderWidth: 1,
     borderColor: 'transparent',
-    overflow: 'hidden',
+    overflow: 'hidden' as const,
   },
   content: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: spacing.sm,
     flexShrink: 1,
-    maxWidth: '100%',
+    maxWidth: '100%' as const,
   },
   textWrap: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     flexShrink: 1,
   },
   disabled: {
     opacity: 0.45,
   },
   variant_primary: {
-    backgroundColor: colors.neonLime,
-    borderColor: colors.neonLimeDark,
+    backgroundColor: c.neonLime,
+    borderColor: c.neonLimeDark,
   },
   variant_blue: {
-    backgroundColor: colors.electricBlue,
-    borderColor: '#6E94FF',
+    backgroundColor: c.electricBlue,
+    borderColor: c.electricBlue,
   },
   variant_secondary: {
-    backgroundColor: colors.surface2,
-    borderColor: colors.surfaceBorder,
+    backgroundColor: c.surface2,
+    borderColor: c.surfaceBorder,
   },
   variant_ghost: {
     backgroundColor: 'transparent',
     borderColor: 'transparent',
   },
   variant_danger: {
-    backgroundColor: 'rgba(240, 93, 101, 0.16)',
-    borderColor: colors.error,
+    backgroundColor: 'rgba(239, 112, 118, 0.16)',
+    borderColor: c.error,
   },
   size_sm: {
     paddingVertical: 8,
@@ -196,24 +198,24 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
   },
   labelBase: {
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
   },
   label_primary: {
-    color: colors.inkOnLime,
+    color: c.inkOnLime,
   },
   label_blue: {
-    color: colors.white,
+    color: c.pureWhite,
   },
   label_secondary: {
-    color: colors.white,
+    color: c.textPrimary,
   },
   label_ghost: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
   },
   label_danger: {
-    color: colors.error,
+    color: c.error,
   },
   textSize_sm: {
     fontSize: 12,
@@ -230,12 +232,13 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 11,
-    fontWeight: '700',
-    color: colors.textSecondary,
+    fontWeight: '700' as const,
+    color: c.textSecondary,
     marginTop: 2,
     letterSpacing: 0.4,
   },
   subtitleOnLime: {
-    color: 'rgba(11,16,32,0.72)',
+    color: c.inkOnLime,
+    opacity: 0.8,
   },
 });

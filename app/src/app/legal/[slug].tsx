@@ -1,22 +1,24 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Card, Screen } from '@/components/ui';
 import { getLegalDoc } from '@/content/legal';
 import { useAuth } from '@/lib/authContext';
-import { colors, spacing } from '@/theme';
+import { spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function LegalScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { language } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const doc = getLegalDoc(slug, language);
 
   return (
     <Screen scroll edges={['top', 'bottom', 'left', 'right']} contentStyle={styles.content}>
       <View style={styles.navBar}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color={colors.white} />
+          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </Pressable>
         <Text allowFontScaling numberOfLines={1} style={styles.navTitle}>
           {doc.title}
@@ -42,39 +44,41 @@ export default function LegalScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     paddingVertical: spacing.sm,
     gap: spacing.md,
   },
   navBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     gap: spacing.sm,
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   navTitle: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     flex: 1,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   spacer: { width: 40 },
   updated: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: 12,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   section: { gap: spacing.xs },
-  heading: { color: colors.neonLime, fontSize: 15, fontWeight: '900' },
-  body: { color: colors.textSecondary, fontSize: 14, lineHeight: 21 },
+  heading: { color: c.neonLime, fontSize: 15, fontWeight: '900' as const },
+  body: { color: c.textSecondary, fontSize: 14, lineHeight: 21 },
 });

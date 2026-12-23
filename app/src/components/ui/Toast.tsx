@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '@/theme';
+import { Text, View } from 'react-native';
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 type ToastKind = 'info' | 'success' | 'error' | 'warning';
 
@@ -17,6 +17,8 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const [toast, setToast] = useState<ToastState | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -67,25 +69,25 @@ export function useToast(): ToastContextValue {
   return ctx;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   container: {
-    position: 'absolute',
+    position: 'absolute' as const,
     left: spacing.lg,
     right: spacing.lg,
     bottom: 92,
-    alignItems: 'center',
+    alignItems: 'center' as const,
     zIndex: 9999,
   },
   toast: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderRadius: radius.full,
     borderWidth: 1.5,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    maxWidth: '100%',
+    maxWidth: '100%' as const,
   },
   dot: {
     width: 8,
@@ -93,9 +95,9 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   text: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     flexShrink: 1,
   },
 });

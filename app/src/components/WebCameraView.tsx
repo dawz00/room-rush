@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { playSound } from '@/lib/feedback';
 import { colors, radius, spacing } from '@/theme';
 
 interface WebCameraViewProps {
@@ -39,6 +40,7 @@ export function WebCameraView({
   const streamRef = useRef<MediaStream | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
+  const [flash, setFlash] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,6 +89,8 @@ export function WebCameraView({
     const video = videoRef.current;
     if (!video || !ready || video.videoWidth === 0 || video.videoHeight === 0) return;
 
+    setFlash(true);
+    playSound('shutter');
     const scale = video.videoWidth > maxWidth ? maxWidth / video.videoWidth : 1;
     const width = Math.round(video.videoWidth * scale);
     const height = Math.round(video.videoHeight * scale);
@@ -106,7 +110,7 @@ export function WebCameraView({
       streamRef.current = null;
     }
 
-    onCapture({ uri: dataUrl, base64 });
+    setTimeout(() => onCapture({ uri: dataUrl, base64 }), 70);
   };
 
   if (error) {
@@ -143,6 +147,13 @@ export function WebCameraView({
           backgroundColor: '#000',
         }}
       />
+
+      {flash ? (
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.82)', zIndex: 20 }]}
+        />
+      ) : null}
 
       <View style={styles.top}>
         <View style={styles.topRow}>

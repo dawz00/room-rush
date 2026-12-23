@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -22,7 +22,7 @@ import {
 import { useAuth } from '@/lib/authContext';
 import { useUserRealtime } from '@/lib/realtime';
 import type { MatchState, Mode, QueueStatus } from '@/lib/types';
-import { colors, spacing, teamColors } from '@/theme';
+import { spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 function isValidMode(m: string | undefined): m is Mode {
   return m === '1v1' || m === '2v2' || m === 'ffa3' || m === 'ffa4';
@@ -33,6 +33,8 @@ export default function MatchmakingScreen() {
   const mode: Mode = isValidMode(params.mode) ? params.mode : '1v1';
   const { profile, user, language, t } = useAuth();
   const { showToast } = useToast();
+  const { colors, teamColors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
 
   const [status, setStatus] = useState<QueueStatus | null>(null);
   const [matchedState, setMatchedState] = useState<MatchState | null>(null);
@@ -236,121 +238,121 @@ export default function MatchmakingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   container: {
-    justifyContent: 'space-between',
+    justifyContent: 'space-between' as const,
     paddingVertical: spacing.xxl,
   },
   top: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.xs,
   },
   modeTag: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 2,
   },
   title: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 24,
-    fontWeight: '900',
-    textAlign: 'center',
+    fontWeight: '900' as const,
+    textAlign: 'center' as const,
   },
   radarWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     height: 220,
   },
   radarRing: {
-    position: 'absolute',
+    position: 'absolute' as const,
     borderRadius: 999,
     borderWidth: 2,
   },
   radarOuter: {
     width: 190,
     height: 190,
-    borderColor: colors.electricBlue,
-    backgroundColor: 'rgba(79, 124, 255, 0.14)',
+    borderColor: c.electricBlue,
+    backgroundColor: c.accentSoft,
   },
   radarMid: {
     width: 132,
     height: 132,
-    borderColor: colors.neonLime,
+    borderColor: c.neonLime,
     opacity: 0.4,
   },
   radarCore: {
     width: 86,
     height: 86,
     borderRadius: 43,
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderWidth: 2,
-    borderColor: colors.neonLime,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: c.neonLime,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   timer: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   infoWrap: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.sm,
   },
   windowText: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   waitingText: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   hintCard: {
-    width: '100%',
+    width: '100%' as const,
     gap: spacing.sm,
     marginTop: spacing.md,
-    alignItems: 'center',
+    alignItems: 'center' as const,
   },
   hintTitle: {
-    color: colors.warning,
+    color: c.warning,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '900' as const,
   },
   hintBody: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 13,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   vsContent: {
-    justifyContent: 'center',
+    justifyContent: 'center' as const,
     gap: spacing.lg,
     paddingVertical: spacing.xxl,
   },
   matchedTitle: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 32,
-    fontWeight: '900',
-    textAlign: 'center',
+    fontWeight: '900' as const,
+    textAlign: 'center' as const,
     letterSpacing: 1,
   },
   vsList: {
     gap: spacing.sm,
   },
   vsText: {
-    color: colors.electricBlue,
+    color: c.electricBlue,
     fontSize: 22,
-    fontWeight: '900',
-    textAlign: 'center',
+    fontWeight: '900' as const,
+    textAlign: 'center' as const,
     letterSpacing: 2,
   },
   starting: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 14,
-    fontWeight: '800',
-    textAlign: 'center',
+    fontWeight: '800' as const,
+    textAlign: 'center' as const,
     letterSpacing: 1,
   },
 });

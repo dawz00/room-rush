@@ -3,10 +3,11 @@ import { Tabs } from 'expo-router';
 import React from 'react';
 import { Platform } from 'react-native';
 import { useAuth } from '@/lib/authContext';
-import { colors } from '@/theme';
+import { useAppTheme } from '@/theme';
 
 export default function TabsLayout() {
   const { t } = useAuth();
+  const { colors } = useAppTheme();
 
   return (
     <Tabs

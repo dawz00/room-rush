@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { ThemePickerModal } from '@/components/ThemePickerModal';
 import { Avatar, Button, Card, Screen, useToast } from '@/components/ui';
 import { SUPPORT_EMAIL } from '@/config/app';
 import {
@@ -21,9 +22,9 @@ import {
   updateProfile,
 } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
-import { setHapticsEnabled } from '@/lib/feedback';
+import { setHapticsEnabled, setSoundEnabled } from '@/lib/feedback';
 import type { BlockedUser, Language, ProfileSettings } from '@/lib/types';
-import { AVATARS, colors, radius, spacing } from '@/theme';
+import { AVATARS, radius, spacing, THEME_LIST, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function SettingsScreen() {
   const {
@@ -37,6 +38,9 @@ export default function SettingsScreen() {
     signOut,
   } = useAuth();
   const { showToast } = useToast();
+  const { colors, themeId, colorMode } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
 
   const [displayName, setDisplayName] = useState(profile?.display_name ?? '');
   const [username, setUsername] = useState(profile?.username ?? '');
@@ -74,6 +78,7 @@ export default function SettingsScreen() {
         settings,
       });
       setHapticsEnabled(settings.haptics !== false);
+      setSoundEnabled(settings.sound !== false);
       await refreshProfile();
       showToast(t('settings.saved'), 'success');
     } catch (err) {
@@ -87,6 +92,7 @@ export default function SettingsScreen() {
     const next = { ...settings, [key]: val };
     setSettings(next);
     if (key === 'haptics') setHapticsEnabled(val);
+    if (key === 'sound') setSoundEnabled(val);
     if (supabaseReady) {
       void updateProfile({ settings: next }).catch(() => {});
     }
@@ -190,6 +196,43 @@ export default function SettingsScreen() {
           ))}
         </View>
         <Button title={t('common.save')} loading={saving} onPress={handleSave} style={styles.saveBtn} />
+      </Card>
+
+      <Card style={styles.card}>
+        <Text allowFontScaling style={styles.sectionLabel}>
+          {language === 'ru' ? 'ОФОРМЛЕНИЕ' : 'APPEARANCE'}
+        </Text>
+        <Pressable
+          onPress={() => setThemePickerOpen(true)}
+          style={styles.appearanceRow}
+        >
+          <View style={styles.appearanceLeft}>
+            <View style={[styles.appearanceSwatch, { backgroundColor: colors.neonLime }]} />
+            <Text allowFontScaling style={styles.appearanceTitle}>
+              {(() => {
+                const active = THEME_LIST.find((tm) => tm.id === themeId) ?? THEME_LIST[0];
+                return language === 'ru' ? active.nameRu : active.nameEn;
+              })()}
+            </Text>
+          </View>
+          <View style={styles.appearanceChip}>
+            <Ionicons
+              name={colorMode === 'dark' ? 'moon' : 'sunny'}
+              size={14}
+              color={colors.neonLime}
+            />
+            <Text allowFontScaling style={styles.appearanceChipText}>
+              {colorMode === 'dark'
+                ? language === 'ru'
+                  ? 'Тёмная'
+                  : 'Dark'
+                : language === 'ru'
+                  ? 'Светлая'
+                  : 'Light'}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+          </View>
+        </Pressable>
       </Card>
 
       <Card style={styles.card}>
@@ -313,99 +356,146 @@ export default function SettingsScreen() {
         <Button title={t('settings.signOut')} variant="secondary" onPress={handleSignOut} />
         <Button title={t('settings.deleteAccount')} variant="danger" onPress={handleDeleteAccount} />
       </Card>
+
+      <ThemePickerModal
+        visible={themePickerOpen}
+        onClose={() => setThemePickerOpen(false)}
+      />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   content: {
     paddingVertical: spacing.sm,
     gap: spacing.md,
   },
   navBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   navTitle: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
   },
   spacer: { width: 40 },
   card: { gap: spacing.sm },
   sectionLabel: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
   },
-  label: { color: colors.textSecondary, fontSize: 12, fontWeight: '700' },
-  input: {
-    backgroundColor: colors.surface2,
+  appearanceRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    backgroundColor: c.surface2,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    color: colors.white,
+    borderColor: c.surfaceBorder,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+  },
+  appearanceLeft: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.sm,
+  },
+  appearanceSwatch: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+  },
+  appearanceTitle: {
+    color: c.textPrimary,
+    fontSize: 15,
+    fontWeight: '800' as const,
+  },
+  appearanceChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
+    backgroundColor: c.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+  },
+  appearanceChipText: {
+    color: c.neonLime,
+    fontSize: 12,
+    fontWeight: '800' as const,
+  },
+  label: { color: c.textSecondary, fontSize: 12, fontWeight: '700' as const },
+  input: {
+    backgroundColor: c.surface2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.surfaceBorder,
+    color: c.textPrimary,
     paddingHorizontal: spacing.md,
     paddingVertical: 11,
     fontSize: 15,
   },
-  hint: { color: colors.textMuted, fontSize: 12 },
-  avatarGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  hint: { color: c.textMuted, fontSize: 12 },
+  avatarGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: spacing.xs },
   avatarPick: {
     width: 46,
     height: 46,
     borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  avatarSelected: { borderColor: colors.neonLime },
+  avatarSelected: { borderColor: c.neonLime },
   avatarEmoji: { fontSize: 22 },
   saveBtn: { marginTop: spacing.xs },
-  langRow: { flexDirection: 'row', gap: spacing.sm },
+  langRow: { flexDirection: 'row' as const, gap: spacing.sm },
   langBtn: {
     flex: 1,
     paddingVertical: 10,
     borderRadius: radius.md,
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderWidth: 1.5,
-    borderColor: colors.surfaceBorder,
-    alignItems: 'center',
+    borderColor: c.surfaceBorder,
+    alignItems: 'center' as const,
   },
-  langActive: { borderColor: colors.neonLime },
-  langText: { color: colors.white, fontSize: 14, fontWeight: '700' },
+  langActive: { borderColor: c.neonLime },
+  langText: { color: c.textPrimary, fontSize: 14, fontWeight: '700' as const },
   switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
     paddingVertical: 4,
   },
-  switchLabel: { color: colors.white, fontSize: 14, fontWeight: '600' },
+  switchLabel: { color: c.textPrimary, fontSize: 14, fontWeight: '600' as const },
   blockedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
   },
-  blockedName: { color: colors.white, fontSize: 14, fontWeight: '700', flex: 1 },
+  blockedName: { color: c.textPrimary, fontSize: 14, fontWeight: '700' as const, flex: 1 },
   linkRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.surfaceBorder,
+    borderBottomColor: c.surfaceBorder,
   },
-  linkText: { color: colors.white, fontSize: 14, fontWeight: '700' },
+  linkText: { color: c.textPrimary, fontSize: 14, fontWeight: '700' as const },
 });

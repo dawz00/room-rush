@@ -1,8 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { localizeItemName } from '@/i18n';
 import type { Language, RoundItem } from '@/lib/types';
-import { CATEGORY_ICONS, colors, radius, spacing } from '@/theme';
+import { CATEGORY_ICONS, radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 interface ItemCardProps {
   item: RoundItem;
@@ -19,6 +19,8 @@ export function ItemCard({
   difficultyLabel,
   targetLabel,
 }: ItemCardProps) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const name = localizeItemName(item, language);
   const diffColor =
     item.difficulty === 'hard'
@@ -54,62 +56,62 @@ export function ItemCard({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   card: {
-    alignItems: 'center',
-    backgroundColor: colors.surface,
+    alignItems: 'center' as const,
+    backgroundColor: c.surface,
     borderRadius: radius.xl,
     borderWidth: 2,
-    borderColor: colors.electricBlue,
+    borderColor: c.electricBlue,
     paddingVertical: spacing.lg,
     paddingHorizontal: spacing.lg,
     gap: spacing.sm,
   },
   kicker: {
-    color: colors.electricBlue,
+    color: c.electricBlue,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1.4,
   },
   emojiRing: {
     width: 88,
     height: 88,
     borderRadius: 44,
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderWidth: 2,
-    borderColor: 'rgba(79, 124, 255, 0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: c.accentSoft,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   emoji: {
     fontSize: 48,
   },
   name: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 24,
-    fontWeight: '900',
-    textAlign: 'center',
+    fontWeight: '900' as const,
+    textAlign: 'center' as const,
     letterSpacing: 0.5,
   },
   chips: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing.sm,
-    flexWrap: 'wrap',
-    justifyContent: 'center',
+    flexWrap: 'wrap' as const,
+    justifyContent: 'center' as const,
   },
   chip: {
-    backgroundColor: colors.surface2,
+    backgroundColor: c.surface2,
     borderRadius: radius.full,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    borderColor: c.surfaceBorder,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
   chipText: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     letterSpacing: 0.5,
   },
 });

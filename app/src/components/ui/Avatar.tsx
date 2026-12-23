@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { AVATAR_MAP, AVATARS, colors } from '@/theme';
+import { Text, View, type ViewStyle } from 'react-native';
+import { AVATAR_MAP, AVATARS, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 interface AvatarProps {
   avatarKey?: string | null;
@@ -11,6 +11,8 @@ interface AvatarProps {
 }
 
 export function Avatar({ avatarKey, size = 44, ringColor, presence, style }: AvatarProps) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const def = (avatarKey && AVATAR_MAP[avatarKey]) || AVATARS[0];
   const dotSize = Math.max(10, Math.round(size * 0.26));
   const presenceColor =
@@ -29,7 +31,7 @@ export function Avatar({ avatarKey, size = 44, ringColor, presence, style }: Ava
           height: size,
           borderRadius: size / 2,
           backgroundColor: def.bg,
-          borderColor: ringColor ?? 'rgba(255,255,255,0.16)',
+          borderColor: ringColor ?? colors.surfaceBorder,
           borderWidth: ringColor ? 2.5 : 1.5,
         },
         style,
@@ -53,17 +55,17 @@ export function Avatar({ avatarKey, size = 44, ringColor, presence, style }: Ava
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   wrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    position: 'relative' as const,
   },
   dot: {
-    position: 'absolute',
+    position: 'absolute' as const,
     right: -1,
     bottom: -1,
     borderWidth: 2,
-    borderColor: colors.bg,
+    borderColor: c.bg,
   },
 });

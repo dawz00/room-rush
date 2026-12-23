@@ -1,20 +1,22 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Button, Screen } from '@/components/ui';
 import { APP_NAME } from '@/config/app';
 import { useAuth } from '@/lib/authContext';
-import { colors, radius, spacing } from '@/theme';
-
-const STEPS = [
-  { emoji: '☕', badge: '0:45', titleKey: 'onboarding.step1Title', bodyKey: 'onboarding.step1Body', accent: colors.electricBlue },
-  { emoji: '📸', badge: 'LIVE', titleKey: 'onboarding.step2Title', bodyKey: 'onboarding.step2Body', accent: colors.neonLime },
-  { emoji: '🏆', badge: '3 WINS', titleKey: 'onboarding.step3Title', bodyKey: 'onboarding.step3Body', accent: colors.warning },
-] as const;
+import { radius, spacing, useAppTheme, useThemedStyles, type PaletteColors } from '@/theme';
 
 export default function OnboardingScreen() {
   const { t, markOnboardingDone } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const [step, setStep] = useState(0);
+
+  const STEPS = [
+    { emoji: '☕', badge: '0:45', titleKey: 'onboarding.step1Title', bodyKey: 'onboarding.step1Body', accent: colors.electricBlue },
+    { emoji: '📸', badge: 'LIVE', titleKey: 'onboarding.step2Title', bodyKey: 'onboarding.step2Body', accent: colors.neonLime },
+    { emoji: '🏆', badge: '3 WINS', titleKey: 'onboarding.step3Title', bodyKey: 'onboarding.step3Body', accent: colors.warning },
+  ] as const;
 
   const finish = async () => {
     await markOnboardingDone();
@@ -89,107 +91,107 @@ export default function OnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: PaletteColors) => ({
   container: {
-    justifyContent: 'space-between',
+    justifyContent: 'space-between' as const,
     paddingVertical: spacing.lg,
   },
   topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
   },
   brand: {
-    color: colors.neonLime,
+    color: c.neonLime,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1.5,
   },
   skip: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   center: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.lg,
     paddingHorizontal: spacing.sm,
   },
   demoCard: {
     width: 240,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.xl,
     borderWidth: 2,
     padding: spacing.xl,
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: spacing.md,
-    position: 'relative',
+    position: 'relative' as const,
   },
   badge: {
-    position: 'absolute',
+    position: 'absolute' as const,
     top: -12,
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: radius.full,
   },
   badgeText: {
-    color: colors.inkOnLime,
+    color: c.inkOnLime,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '900' as const,
     letterSpacing: 1,
   },
   emojiCircle: {
     width: 108,
     height: 108,
     borderRadius: 54,
-    backgroundColor: colors.surface2,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: c.surface2,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginTop: spacing.xs,
   },
   emoji: {
     fontSize: 56,
   },
   demoLines: {
-    width: '100%',
-    alignItems: 'center',
+    width: '100%' as const,
+    alignItems: 'center' as const,
     gap: 8,
   },
   demoBar: {
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.surfaceBorder,
+    backgroundColor: c.surfaceBorder,
   },
   title: {
-    color: colors.white,
+    color: c.textPrimary,
     fontSize: 28,
-    fontWeight: '900',
-    textAlign: 'center',
+    fontWeight: '900' as const,
+    textAlign: 'center' as const,
     letterSpacing: 0.6,
   },
   body: {
-    color: colors.textSecondary,
+    color: c.textSecondary,
     fontSize: 15,
     lineHeight: 22,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     maxWidth: 320,
   },
   footer: {
     gap: spacing.lg,
   },
   dots: {
-    flexDirection: 'row',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'center' as const,
     gap: spacing.sm,
   },
   dot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.surfaceBorder,
+    backgroundColor: c.surfaceBorder,
   },
   dotActive: {
     width: 28,
-    backgroundColor: colors.neonLime,
+    backgroundColor: c.neonLime,
   },
 });
