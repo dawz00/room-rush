@@ -48,7 +48,7 @@ export default function FriendsScreen() {
   const { colors } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
 
-  const [tab, setTab] = useState<SocialTab>('friends');
+  const [tab, setTab] = useState<SocialTab>('clubs');
 
   // Friends state (initialized synchronously from SWR cache)
   const initialFriends = getCached<FriendsCache>('friends:data');
@@ -299,15 +299,15 @@ export default function FriendsScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <Text allowFontScaling style={styles.title}>
-        {t('friends.title')}
+        {language === 'ru' ? 'СОЦИУМ' : 'SOCIAL'}
       </Text>
 
-      {/* 2-tab segmented switcher */}
+      {/* 2-tab segmented switcher — Clubs first! */}
       <View style={styles.segment}>
         {(
           [
-            { id: 'friends' as const, label: language === 'ru' ? 'Друзья' : 'Friends' },
-            { id: 'clubs' as const, label: language === 'ru' ? 'Клубы' : 'Clubs' },
+            { id: 'clubs' as const, label: language === 'ru' ? '🛡️ Клубы' : '🛡️ Clubs' },
+            { id: 'friends' as const, label: language === 'ru' ? '🤝 Друзья' : '🤝 Friends' },
           ]
         ).map((item) => {
           const active = tab === item.id;
@@ -481,13 +481,78 @@ export default function FriendsScreen() {
         </>
       ) : (
         <View style={styles.section}>
-          {!amInClub ? (
-            <Button
-              title={language === 'ru' ? 'СОЗДАТЬ КЛУБ' : 'CREATE CLUB'}
-              size="md"
-              onPress={() => setCreateOpen(true)}
-            />
-          ) : null}
+          {(() => {
+            const myClub = sortedClubs.find((c) => c.is_member) ?? null;
+            if (myClub) {
+              return (
+                <Card accentColor={colors.neonLime} style={styles.clubCard}>
+                  <View style={styles.clubTop}>
+                    <View style={[styles.clubEmblem, { borderColor: colors.neonLime, borderWidth: 2, width: 54, height: 54, borderRadius: 16 }]}>
+                      <Text style={{ fontSize: 28 }}>{myClub.icon || '🛡️'}</Text>
+                    </View>
+                    <View style={styles.flex}>
+                      <Text allowFontScaling={false} style={{ color: colors.neonLime, fontSize: 10, fontWeight: '900', letterSpacing: 0.6 }}>
+                        {language === 'ru' ? 'МОЙ КЛУБ' : 'MY CLUB'}
+                      </Text>
+                      <View style={styles.clubNameRow}>
+                        <Text allowFontScaling={false} style={styles.clubTag}>
+                          [{myClub.tag}]
+                        </Text>
+                        <Text allowFontScaling numberOfLines={1} style={[styles.clubName, { fontSize: 16 }]}>
+                          {myClub.name}
+                        </Text>
+                      </View>
+                      <Text allowFontScaling={false} style={styles.clubMeta}>
+                        🏆 {myClub.total_rating} MMR · 👥 {myClub.member_count}
+                      </Text>
+                    </View>
+                  </View>
+                  {myClub.description ? (
+                    <Text allowFontScaling style={styles.clubDesc}>
+                      {myClub.description}
+                    </Text>
+                  ) : null}
+                  <Button
+                    title={language === 'ru' ? 'ПОКИНУТЬ КЛУБ' : 'LEAVE CLUB'}
+                    variant="secondary"
+                    size="sm"
+                    loading={clubsBusyId === myClub.id}
+                    onPress={() => void handleLeaveClub(myClub)}
+                  />
+                </Card>
+              );
+            }
+            return (
+              <Card accentColor={colors.electricBlue} style={{ gap: spacing.sm }}>
+                <Text allowFontScaling style={{ color: colors.textPrimary, fontSize: 16, fontWeight: '900' }}>
+                  {language === 'ru' ? '🛡️ Клубный хаб' : '🛡️ Club Hub'}
+                </Text>
+                <Text allowFontScaling style={{ color: colors.textSecondary, fontSize: 12 }}>
+                  {language === 'ru'
+                    ? 'Создайте свой клуб или вступите в топ-клан. Жмите «Случайный» для угарного названия из 680+ вариантов!'
+                    : 'Create or join a club. Tap Random for a hilarious name from 680+ combos!'}
+                </Text>
+                <View style={styles.rowGap}>
+                  <Button
+                    title={language === 'ru' ? '+ СОЗДАТЬ' : '+ CREATE'}
+                    size="sm"
+                    onPress={() => setCreateOpen(true)}
+                    style={styles.flex}
+                  />
+                  <Button
+                    title={language === 'ru' ? '🎲 СЛУЧАЙНЫЙ' : '🎲 RANDOM'}
+                    variant="blue"
+                    size="sm"
+                    onPress={() => {
+                      handleRandomizeClub();
+                      setCreateOpen(true);
+                    }}
+                    style={styles.flex}
+                  />
+                </View>
+              </Card>
+            );
+          })()}
 
           <Text allowFontScaling style={styles.sectionLabel}>
             {language === 'ru' ? `ТОП КЛУБОВ (${sortedClubs.length})` : `TOP CLUBS (${sortedClubs.length})`}
@@ -505,59 +570,62 @@ export default function FriendsScreen() {
               }
             />
           ) : (
-            sortedClubs.map((club, idx) => (
-              <Card
-                key={club.id}
-                accentColor={club.is_member ? colors.neonLime : undefined}
-                style={styles.clubCard}
-              >
-                <View style={styles.clubTop}>
-                  <View style={styles.clubEmblem}>
-                    <Text style={styles.clubEmblemText}>{club.icon || '⚡'}</Text>
-                  </View>
-                  <View style={styles.flex}>
-                    <View style={styles.clubNameRow}>
-                      <Text allowFontScaling={false} style={styles.clubRank}>
-                        #{idx + 1}
-                      </Text>
-                      <Text allowFontScaling={false} style={styles.clubTag}>
-                        [{club.tag}]
-                      </Text>
-                      <Text allowFontScaling numberOfLines={1} style={styles.clubName}>
-                        {club.name}
-                      </Text>
+            sortedClubs.map((club, idx) => {
+              const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+              return (
+                <Card
+                  key={club.id}
+                  accentColor={club.is_member ? colors.neonLime : undefined}
+                  style={styles.clubCard}
+                >
+                  <View style={styles.clubTop}>
+                    <View style={styles.clubEmblem}>
+                      <Text style={styles.clubEmblemText}>{club.icon || '⚡'}</Text>
                     </View>
-                    <Text allowFontScaling={false} style={styles.clubMeta}>
-                      🏆 {club.total_rating} · 👥 {club.member_count}
-                    </Text>
-                    {club.description ? (
-                      <Text allowFontScaling numberOfLines={2} style={styles.clubDesc}>
-                        {club.description}
+                    <View style={styles.flex}>
+                      <View style={styles.clubNameRow}>
+                        <Text allowFontScaling={false} style={styles.clubRank}>
+                          {medal}
+                        </Text>
+                        <Text allowFontScaling={false} style={styles.clubTag}>
+                          [{club.tag}]
+                        </Text>
+                        <Text allowFontScaling numberOfLines={1} style={styles.clubName}>
+                          {club.name}
+                        </Text>
+                      </View>
+                      <Text allowFontScaling={false} style={styles.clubMeta}>
+                        🏆 {club.total_rating} · 👥 {club.member_count}
                       </Text>
-                    ) : null}
+                      {club.description ? (
+                        <Text allowFontScaling numberOfLines={2} style={styles.clubDesc}>
+                          {club.description}
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
-                </View>
 
-                {club.is_member ? (
-                  <Button
-                    title={language === 'ru' ? 'ВЫЙТИ' : 'LEAVE'}
-                    variant="secondary"
-                    size="sm"
-                    loading={clubsBusyId === club.id}
-                    onPress={() => void handleLeaveClub(club)}
-                  />
-                ) : (
-                  <Button
-                    title={language === 'ru' ? 'ВСТУПИТЬ' : 'JOIN'}
-                    variant="blue"
-                    size="sm"
-                    disabled={amInClub}
-                    loading={clubsBusyId === club.id}
-                    onPress={() => void handleJoinClub(club)}
-                  />
-                )}
-              </Card>
-            ))
+                  {club.is_member ? (
+                    <Button
+                      title={language === 'ru' ? 'ВЫЙТИ' : 'LEAVE'}
+                      variant="secondary"
+                      size="sm"
+                      loading={clubsBusyId === club.id}
+                      onPress={() => void handleLeaveClub(club)}
+                    />
+                  ) : (
+                    <Button
+                      title={language === 'ru' ? 'ВСТУПИТЬ' : 'JOIN'}
+                      variant="blue"
+                      size="sm"
+                      disabled={amInClub}
+                      loading={clubsBusyId === club.id}
+                      onPress={() => void handleJoinClub(club)}
+                    />
+                  )}
+                </Card>
+              );
+            })
           )}
         </View>
       )}

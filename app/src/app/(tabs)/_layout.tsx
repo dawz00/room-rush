@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/authContext';
 import { useAppTheme } from '@/theme';
 
 export default function TabsLayout() {
-  const { t } = useAuth();
+  const { t, language } = useAuth();
   const { colors } = useAppTheme();
 
   return (
@@ -83,9 +83,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="friends"
         options={{
-          title: t('tabs.friends'),
+          title: language === 'ru' ? 'Социум' : 'Social',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="people" size={size} color={typeof color === 'string' ? color : colors.textMuted} />
+            <Ionicons name="shield-half" size={size} color={typeof color === 'string' ? color : colors.textMuted} />
           ),
         }}
       />
