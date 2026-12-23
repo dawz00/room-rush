@@ -1,8 +1,10 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { InstallAppBanner } from '@/components/InstallAppBanner';
+import { HOW_TO_PLAY_KEY, HowToPlayModal } from '@/components/HowToPlayModal';
+import { InstallAppBanner, InstallGuideModal } from '@/components/InstallAppBanner';
 import { ModePickerModal } from '@/components/ModePickerModal';
 import { ThemePickerModal } from '@/components/ThemePickerModal';
 import {
@@ -52,12 +54,31 @@ export default function HomeScreen() {
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [playModeOpen, setPlayModeOpen] = useState(false);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [howToPlayOpen, setHowToPlayOpen] = useState(false);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [friendsModalOpen, setFriendsModalOpen] = useState(false);
   const [createModeOpen, setCreateModeOpen] = useState(false);
   const [lobbyMode, setLobbyMode] = useState<Mode>('1v1');
   const [selectedCats, setSelectedCats] = useState<Category[]>(() => [...ALL_CATEGORIES]);
   const [joinCode, setJoinCode] = useState('');
   const [joining, setJoining] = useState(false);
+
+  // Show visual How-to-Play guide ONCE automatically after login/registration
+  useEffect(() => {
+    if (!profile?.id) return;
+    let mounted = true;
+    const tId = setTimeout(() => {
+      void AsyncStorage.getItem(HOW_TO_PLAY_KEY).then((val) => {
+        if (mounted && val !== 'true') {
+          setHowToPlayOpen(true);
+        }
+      });
+    }, 350);
+    return () => {
+      mounted = false;
+      clearTimeout(tId);
+    };
+  }, [profile?.id]);
   const [creating, setCreating] = useState(false);
 
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
@@ -699,6 +720,17 @@ export default function HomeScreen() {
       <ThemePickerModal
         visible={themePickerOpen}
         onClose={() => setThemePickerOpen(false)}
+      />
+
+      <HowToPlayModal
+        visible={howToPlayOpen}
+        onClose={() => setHowToPlayOpen(false)}
+        onOpenInstallGuide={() => setInstallGuideOpen(true)}
+      />
+
+      <InstallGuideModal
+        visible={installGuideOpen}
+        onClose={() => setInstallGuideOpen(false)}
       />
     </Screen>
   );

@@ -12,6 +12,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { HowToPlayModal } from '@/components/HowToPlayModal';
+import { InstallGuideModal } from '@/components/InstallAppBanner';
 import { ThemePickerModal } from '@/components/ThemePickerModal';
 import { Avatar, Button, Card, Screen, useToast } from '@/components/ui';
 import { APP_VERSION, SUPPORT_EMAIL } from '@/config/app';
@@ -44,6 +46,8 @@ export default function SettingsScreen() {
   const { colors, themeId, colorMode } = useAppTheme();
   const styles = useThemedStyles(makeStyles);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [howToPlayOpen, setHowToPlayOpen] = useState(false);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
 
   const [username, setUsername] = useState(profile?.username ?? '');
   const [settings, setSettings] = useState<ProfileSettings>({
@@ -383,6 +387,26 @@ export default function SettingsScreen() {
 
       <Card style={styles.card}>
         <Text allowFontScaling style={styles.sectionLabel}>
+          {language === 'ru' ? 'ОБУЧЕНИЕ И УСТАНОВКА' : 'GUIDES & INSTALL'}
+        </Text>
+        <Pressable onPress={() => setHowToPlayOpen(true)} style={styles.linkRow}>
+          <Text allowFontScaling style={styles.linkText}>
+            {language === 'ru' ? '🎮 Как играть (обзор)' : '🎮 How to play (guide)'}
+          </Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
+        <Pressable onPress={() => setInstallGuideOpen(true)} style={styles.linkRow}>
+          <Text allowFontScaling style={styles.linkText}>
+            {language === 'ru'
+              ? '📲 Поставить на экран «Домой» (Safari / Chrome)'
+              : '📲 Add to Home Screen (Safari / Chrome)'}
+          </Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
+      </Card>
+
+      <Card style={styles.card}>
+        <Text allowFontScaling style={styles.sectionLabel}>
           {t('settings.dangerZone')}
         </Text>
         <Button title={t('settings.signOut')} variant="secondary" onPress={handleSignOut} />
@@ -396,6 +420,17 @@ export default function SettingsScreen() {
       <ThemePickerModal
         visible={themePickerOpen}
         onClose={() => setThemePickerOpen(false)}
+      />
+
+      <HowToPlayModal
+        visible={howToPlayOpen}
+        onClose={() => setHowToPlayOpen(false)}
+        onOpenInstallGuide={() => setInstallGuideOpen(true)}
+      />
+
+      <InstallGuideModal
+        visible={installGuideOpen}
+        onClose={() => setInstallGuideOpen(false)}
       />
     </Screen>
   );

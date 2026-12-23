@@ -137,111 +137,140 @@ export function InstallAppBanner() {
         </Pressable>
       </Card>
 
-      <ModalSheet
+      <InstallGuideModal
         visible={guideOpen}
         onClose={() => setGuideOpen(false)}
-        title={isRu ? 'Как добавить на экран' : 'Add to Home Screen'}
-      >
-        <View style={styles.guideBody}>
-          <Text allowFontScaling style={styles.guideLead}>
-            {isRu
-              ? 'Игра откроется как обычное приложение — на весь экран, без адресной строки и нижних кнопок браузера.'
-              : 'The game will open like a native app — full screen with no browser bars.'}
-          </Text>
+        onDismissBanner={handleDismiss}
+      />
+    </>
+  );
+}
 
-          {(isIos
-            ? [
-                {
-                  num: '1',
-                  icon: 'compass-outline' as const,
-                  title: isRu ? 'Откройте в Safari' : 'Open in Safari',
-                  sub: isRu
-                    ? 'Если открыто внутри Telegram или другого браузера — нажмите «Открыть в Safari».'
-                    : 'If opened inside Telegram or another in-app browser, open in Safari first.',
-                },
-                {
-                  num: '2',
-                  icon: 'share-outline' as const,
-                  title: isRu ? 'Нажмите «Поделиться»' : 'Tap the Share icon',
-                  sub: isRu
-                    ? 'Иконка квадрата со стрелкой вверх внизу экрана Safari.'
-                    : 'The square with an upward arrow at the bottom of Safari.',
-                },
-                {
-                  num: '3',
-                  icon: 'add-circle-outline' as const,
-                  title: isRu ? 'Выберите «На экран «Домой»»' : 'Tap "Add to Home Screen"',
-                  sub: isRu
-                    ? 'Потом запускайте игру с новой иконки ROOM RUSH.'
-                    : 'Then always launch from the new ROOM RUSH icon.',
-                },
-              ]
-            : [
-                {
-                  num: '1',
-                  icon: 'ellipsis-vertical' as const,
-                  title: isRu ? 'Откройте меню браузера' : 'Open the browser menu',
-                  sub: isRu
-                    ? 'Нажмите на три точки (⋮) в правом верхнем углу Chrome.'
-                    : 'Tap the three dots (⋮) in the top-right corner of Chrome.',
-                },
-                {
-                  num: '2',
-                  icon: 'download-outline' as const,
-                  title: isRu ? '«Установить приложение»' : 'Tap "Install app"',
-                  sub: isRu
-                    ? 'Или «Добавить на главный экран», если такого пункта нет.'
-                    : 'Or "Add to Home screen" depending on your browser.',
-                },
-                {
-                  num: '3',
-                  icon: 'checkmark-circle-outline' as const,
-                  title: isRu ? 'Готово!' : 'Done!',
-                  sub: isRu
-                    ? 'Запускайте ROOM RUSH с экрана телефона как обычную игру.'
-                    : 'Launch ROOM RUSH from your home screen like a regular game.',
-                },
-              ]
-          ).map((step) => (
-            <View key={step.num} style={styles.stepRow}>
-              <View style={styles.stepBadge}>
-                <Text allowFontScaling={false} style={styles.stepNum}>
-                  {step.num}
-                </Text>
-              </View>
-              <Ionicons name={step.icon} size={20} color={colors.electricBlue} />
-              <View style={styles.stepText}>
-                <Text allowFontScaling style={styles.stepTitle}>
-                  {step.title}
-                </Text>
-                <Text allowFontScaling style={styles.stepSub}>
-                  {step.sub}
-                </Text>
-              </View>
+interface InstallGuideModalProps {
+  visible: boolean;
+  onClose: () => void;
+  onDismissBanner?: () => void;
+}
+
+export function InstallGuideModal({
+  visible,
+  onClose,
+  onDismissBanner,
+}: InstallGuideModalProps) {
+  const { language } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
+  const [isIos] = useState(() => detectIosWeb());
+  const isRu = language === 'ru';
+
+  const steps = isIos
+    ? [
+        {
+          num: '1',
+          icon: 'compass-outline' as const,
+          title: isRu ? 'Откройте в Safari' : 'Open in Safari',
+          sub: isRu
+            ? 'Если открыто внутри Telegram или другого браузера — нажмите «Открыть в Safari».'
+            : 'If opened inside Telegram or another in-app browser, open in Safari first.',
+        },
+        {
+          num: '2',
+          icon: 'share-outline' as const,
+          title: isRu ? 'Нажмите «Поделиться»' : 'Tap the Share icon',
+          sub: isRu
+            ? 'Иконка квадрата со стрелкой вверх внизу экрана Safari.'
+            : 'The square with an upward arrow at the bottom of Safari.',
+        },
+        {
+          num: '3',
+          icon: 'add-circle-outline' as const,
+          title: isRu ? 'Выберите «На экран «Домой»»' : 'Tap "Add to Home Screen"',
+          sub: isRu
+            ? 'Потом запускайте игру с новой иконки ROOM RUSH.'
+            : 'Then always launch from the new ROOM RUSH icon.',
+        },
+      ]
+    : [
+        {
+          num: '1',
+          icon: 'ellipsis-vertical' as const,
+          title: isRu ? 'Откройте меню браузера' : 'Open the browser menu',
+          sub: isRu
+            ? 'Нажмите на три точки (⋮) в правом верхнем углу Chrome.'
+            : 'Tap the three dots (⋮) in the top-right corner of Chrome.',
+        },
+        {
+          num: '2',
+          icon: 'download-outline' as const,
+          title: isRu ? '«Установить приложение»' : 'Tap "Install app"',
+          sub: isRu
+            ? 'Или «Добавить на главный экран», если такого пункта нет.'
+            : 'Or "Add to Home screen" depending on your browser.',
+        },
+        {
+          num: '3',
+          icon: 'checkmark-circle-outline' as const,
+          title: isRu ? 'Готово!' : 'Done!',
+          sub: isRu
+            ? 'Запускайте ROOM RUSH с экрана телефона как обычную игру.'
+            : 'Launch ROOM RUSH from your home screen like a regular game.',
+        },
+      ];
+
+  return (
+    <ModalSheet
+      visible={visible}
+      onClose={onClose}
+      title={isRu ? 'Как добавить на экран' : 'Add to Home Screen'}
+    >
+      <View style={styles.guideBody}>
+        <Text allowFontScaling style={styles.guideLead}>
+          {isRu
+            ? 'Игра откроется как обычное приложение — на весь экран, без адресной строки и нижних кнопок браузера.'
+            : 'The game will open like a native app — full screen with no browser bars.'}
+        </Text>
+
+        {steps.map((step) => (
+          <View key={step.num} style={styles.stepRow}>
+            <View style={styles.stepBadge}>
+              <Text allowFontScaling={false} style={styles.stepNum}>
+                {step.num}
+              </Text>
             </View>
-          ))}
+            <Ionicons name={step.icon} size={20} color={colors.electricBlue} />
+            <View style={styles.stepText}>
+              <Text allowFontScaling style={styles.stepTitle}>
+                {step.title}
+              </Text>
+              <Text allowFontScaling style={styles.stepSub}>
+                {step.sub}
+              </Text>
+            </View>
+          </View>
+        ))}
 
-          <View style={styles.guideActions}>
-            <Button
-              title={isRu ? 'Понятно' : 'Got it'}
-              size="md"
-              onPress={() => setGuideOpen(false)}
-              style={styles.flex}
-            />
+        <View style={styles.guideActions}>
+          <Button
+            title={isRu ? 'Понятно' : 'Got it'}
+            size="md"
+            onPress={onClose}
+            style={styles.flex}
+          />
+          {onDismissBanner ? (
             <Button
               title={isRu ? 'Не показывать' : "Don't show again"}
               variant="secondary"
               size="md"
               onPress={() => {
-                setGuideOpen(false);
-                handleDismiss();
+                onClose();
+                onDismissBanner();
               }}
               style={styles.flex}
             />
-          </View>
+          ) : null}
         </View>
-      </ModalSheet>
-    </>
+      </View>
+    </ModalSheet>
   );
 }
 
